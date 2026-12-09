@@ -59,7 +59,10 @@ npx playwright test --project=webmcp --project=webmcp-polyfill   # the WebMCP en
 ```
 
 `webmcp-polyfill` runs the WebMCP tests in Playwright's bundled Chromium with Google's WebMCP polyfill
-(`tests/webmcp/webmcp-polyfill.js`) instead of Chrome's own WebMCP.
+(`tests/webmcp/webmcp-polyfill.js`) instead of Chrome's own WebMCP. `webmcp-canary` runs them in Chrome Canary, to
+catch WebMCP changes before they reach Stable; add `--project=webmcp-canary` when Canary is installed. Chrome Canary
+161 is the first to pass `outputSchema` through, so results are checked against it there and in the polyfill, not in
+Chrome Stable 158.
 
 `tests/webmcp/blocks.spec.ts` does one block-editing job (Block List and Block Grid) twice: with the document tools
 alone, rewriting each property's stored value, and with the block tools. Each run adds a `job` annotation with its
