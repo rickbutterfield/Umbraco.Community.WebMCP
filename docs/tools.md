@@ -151,9 +151,10 @@ the [README](../README.md#driving-it-from-claude-code) for agents.
   an agent thousands of tokens a turn. `umbraco_get_tool_description` returns the rest.
 - **Errors come back as results.** WebMCP reports an `execute` that throws as a generic `UnknownError`, so a failed
   call resolves with `{ "error": "..." }` instead. A call missing a required parameter names the expected ones.
-- **Results are JSON, and many tools describe theirs.** WebMCP serialises what a tool returns, so `executeTool`
-  resolves with a JSON string. Tools with a fixed result shape register an `outputSchema` (Chrome 159+), offered with
-  the `{ "error": "..." }` alternative. `umbraco_get_tool_description` returns the schema too.
+- **Results are JSON, and every tool describes its own.** WebMCP serialises what a tool returns, so `executeTool`
+  resolves with a JSON string. Each tool registers an `outputSchema` (Chrome 159+) for a successful call, offered with
+  the `{ "error": "..." }` alternative. Where the result depends on the input, keys that only some inputs return are
+  optional. `umbraco_get_tool_description` returns the schema too.
 - **Agents are asked to wait while tools register** (Chrome 160+, `document.modelContext.waitForToolsUntil`). Tools
   arrive after the backoffice starts, and change when the agent moves to another section or opens a workspace. So the
   package holds agents until registrations have settled, and for a workspace until it has registered its tools. Chrome

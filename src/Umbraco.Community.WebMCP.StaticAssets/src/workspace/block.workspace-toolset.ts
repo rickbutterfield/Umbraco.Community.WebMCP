@@ -1,5 +1,6 @@
 import type { UmbWebMcpToolsetApi } from '../extension-types.ts';
 import type { UmbWebMcpTool, UmbWebMcpToolCall } from '../model-context.ts';
+import { ADD_BLOCK_SCHEMA, BLOCKS_SCHEMA } from '../output-schemas.ts';
 import { waitForQuiet, waitUntil, whenWorkspaceReady } from '../utils.ts';
 import {
 	allowedGridBlockTypes,
@@ -361,6 +362,7 @@ export class UmbBlockWebMcpToolset extends UmbControllerBase implements UmbWebMc
 					"Lists the blocks in a Block List or Block Grid property of the open document, including unsaved edits: each block's key, block type, values and settings, and in a Block Grid its size and areas with the blocks in them. Also returns the block types that can be added (with their areas) and the minimum and maximum number of blocks. Values are for the culture passed.",
 				annotations: { readOnlyHint: true, untrustedContentHint: true },
 				inputSchema: { type: 'object', properties: PROPERTY_INPUT, required: ['alias'] },
+				outputSchema: BLOCKS_SCHEMA,
 				execute: (input: UmbBlockPropertyInput, call?: UmbWebMcpToolCall) =>
 					this.#withEditor(input, call?.signal, async (session) => this.#describe(session)),
 			},
@@ -383,6 +385,7 @@ export class UmbBlockWebMcpToolset extends UmbControllerBase implements UmbWebMc
 					},
 					required: ['alias', 'blockType'],
 				},
+				outputSchema: ADD_BLOCK_SCHEMA,
 				execute: (
 					input: UmbBlockPropertyInput &
 						UmbBlockTargetInput & {
@@ -461,6 +464,7 @@ export class UmbBlockWebMcpToolset extends UmbControllerBase implements UmbWebMc
 					},
 					required: ['alias', 'key'],
 				},
+				outputSchema: BLOCKS_SCHEMA,
 				execute: (
 					input: UmbBlockPropertyInput & {
 						key: string;
@@ -510,6 +514,7 @@ export class UmbBlockWebMcpToolset extends UmbControllerBase implements UmbWebMc
 					},
 					required: ['alias', 'key'],
 				},
+				outputSchema: BLOCKS_SCHEMA,
 				execute: (input: UmbBlockPropertyInput & { key: string }, call?: UmbWebMcpToolCall) =>
 					this.#withEditor(input, call?.signal, async (session) => {
 						const { manager } = session;
@@ -538,6 +543,7 @@ export class UmbBlockWebMcpToolset extends UmbControllerBase implements UmbWebMc
 					},
 					required: ['alias', 'key'],
 				},
+				outputSchema: BLOCKS_SCHEMA,
 				execute: (input: UmbBlockPropertyInput & UmbBlockTargetInput & { key: string }, call?: UmbWebMcpToolCall) =>
 					this.#withEditor(input, call?.signal, async (session) => {
 						const { manager } = session;

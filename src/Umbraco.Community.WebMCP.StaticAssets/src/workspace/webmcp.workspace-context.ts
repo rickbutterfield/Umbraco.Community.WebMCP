@@ -1,6 +1,7 @@
 import type { UmbWebMcpToolsetApi } from '../extension-types.ts';
 import { registerTools, type UmbWebMcpTool, type UmbWebMcpToolCall } from '../model-context.ts';
 import { startOutcome } from '../outcome.ts';
+import { ALIAS_AND_LABEL_SCHEMA, OUTCOME_PROPERTIES, WORKSPACE_INFO_SCHEMA } from '../output-schemas.ts';
 import { findAction, isWorkspaceReady, runWithoutBlocking, whenWorkspaceReady } from '../utils.ts';
 import { UmbControllerBase } from '@umbraco-cms/backoffice/class-api';
 import type { UmbControllerHost } from '@umbraco-cms/backoffice/controller-api';
@@ -90,6 +91,7 @@ export class UmbWebMcpWorkspaceContext extends UmbControllerBase {
 				description:
 					'Returns the workspace that is open: its alias, entity type and key, whether it is new, whether it has unsaved changes, whether it has finished loading and its footer actions, such as Save. When a workspace is open in a modal, this describes the modal one.',
 				annotations: { readOnlyHint: true },
+				outputSchema: WORKSPACE_INFO_SCHEMA,
 				execute: async () => this.#getInfo(),
 			},
 			{
@@ -107,6 +109,17 @@ export class UmbWebMcpWorkspaceContext extends UmbControllerBase {
 						},
 					},
 					required: ['action'],
+				},
+				outputSchema: {
+					type: 'object',
+					properties: {
+						completed: { type: 'boolean' },
+						ran: ALIAS_AND_LABEL_SCHEMA,
+						notifications: OUTCOME_PROPERTIES.notifications,
+						navigatedTo: OUTCOME_PROPERTIES.navigatedTo,
+						workspace: WORKSPACE_INFO_SCHEMA,
+					},
+					required: ['completed', 'ran', 'notifications', 'workspace'],
 				},
 				execute: async ({ action: wanted }: { action: string }, call?: UmbWebMcpToolCall) => {
 					const found = findAction(this.#getActions(), wanted, 'in this workspace');

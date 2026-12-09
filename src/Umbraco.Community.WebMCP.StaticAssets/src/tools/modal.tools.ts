@@ -1,5 +1,6 @@
 import type { UmbWebMcpTool, UmbWebMcpToolCall } from '../model-context.ts';
 import { startOutcome } from '../outcome.ts';
+import { MODAL_BUTTONS_SCHEMA, MODAL_OUTCOME_SCHEMA, SORTABLE_ITEMS_SCHEMA } from '../output-schemas.ts';
 import { toPlain, waitUntil } from '../utils.ts';
 import { findButton, findModalElement, getButtons } from './modal-buttons.ts';
 import { findPicker, findPickerItem } from './picker.ts';
@@ -58,6 +59,26 @@ export function createModalTools(host: UmbControllerHost): Array<UmbWebMcpTool> 
 			description:
 				'Lists the open modals and sidebars, topmost last, with the data they were opened with, their current value and their buttons (id, label and whether disabled). A modal whose items are sorted by dragging, such as Sort children, also lists them in sortableItems, in their current order.',
 			annotations: { readOnlyHint: true, untrustedContentHint: true },
+			outputSchema: {
+				type: 'array',
+				items: {
+					type: 'object',
+					properties: {
+						key: { type: 'string' },
+						alias: { type: 'string' },
+						type: { type: 'string', description: 'dialog or sidebar.' },
+						data: { description: 'What the modal was opened with.' },
+						value: { description: 'The modal value now.' },
+						buttons: {
+							...MODAL_BUTTONS_SCHEMA,
+							type: ['array', 'null'],
+							description: 'Null when the modal is not rendered yet.',
+						},
+						sortableItems: { ...SORTABLE_ITEMS_SCHEMA, description: 'Only for a modal with items to sort.' },
+					},
+					required: ['key', 'alias', 'type', 'buttons'],
+				},
+			},
 			async execute() {
 				return watcher.modals.map((modal) => {
 					const element = findModalElement(modal.key);
@@ -85,6 +106,11 @@ export function createModalTools(host: UmbControllerHost): Array<UmbWebMcpTool> 
 				properties: { ...KEY_PROPERTY, value: { description: 'The new value.' } },
 				required: ['key', 'value'],
 			},
+			outputSchema: {
+				type: 'object',
+				properties: { value: { description: 'The value the modal holds now.' } },
+				required: ['value'],
+			},
 			async execute({ key, value }: { key: string; value: unknown }) {
 				const modal = watcher.get(key);
 				modal.setValue(value);
@@ -109,6 +135,37 @@ export function createModalTools(host: UmbControllerHost): Array<UmbWebMcpTool> 
 					deselect: { type: 'boolean', description: 'Remove the item from the selection instead.' },
 				},
 				required: ['key'],
+			},
+			outputSchema: {
+				type: 'object',
+				properties: {
+					selection: {
+						type: 'array',
+						items: {
+							type: 'object',
+							properties: { unique: { type: ['string', 'null'] }, name: { type: ['string', 'null'] } },
+							required: ['unique', 'name'],
+						},
+					},
+					multiple: { type: 'boolean' },
+					shown: {
+						type: 'array',
+						description: 'The tree items the picker has rendered.',
+						items: {
+							type: 'object',
+							properties: {
+								name: { type: 'string' },
+								unique: { type: ['string', 'null'] },
+								entityType: { type: 'string' },
+								pickable: { type: 'boolean' },
+							},
+							required: ['name', 'unique', 'pickable'],
+						},
+					},
+					value: {},
+					buttons: MODAL_BUTTONS_SCHEMA,
+				},
+				required: ['selection', 'multiple', 'shown', 'value', 'buttons'],
 			},
 			async execute({
 				key,
@@ -171,6 +228,11 @@ export function createModalTools(host: UmbControllerHost): Array<UmbWebMcpTool> 
 				},
 				required: ['key', 'order'],
 			},
+			outputSchema: {
+				type: 'object',
+				properties: { sortableItems: SORTABLE_ITEMS_SCHEMA, buttons: MODAL_BUTTONS_SCHEMA },
+				required: ['sortableItems', 'buttons'],
+			},
 			async execute({ key, order }: { key: string; order: Array<string> }, call?: UmbWebMcpToolCall) {
 				watcher.get(key);
 				const element = findModalElement(key);
@@ -211,6 +273,7 @@ export function createModalTools(host: UmbControllerHost): Array<UmbWebMcpTool> 
 				},
 				required: ['key'],
 			},
+			outputSchema: MODAL_OUTCOME_SCHEMA,
 			async execute({ key, id, label }: { key: string; id?: string; label?: string }, call?: UmbWebMcpToolCall) {
 				watcher.get(key);
 				const element = findModalElement(key);
@@ -228,6 +291,7 @@ export function createModalTools(host: UmbControllerHost): Array<UmbWebMcpTool> 
 				'Submits an open modal with its current value, straight through its context. This skips any work the modal does in its own button handler, so use umbraco_click_modal_button when the modal has a confirm button.',
 			annotations: { consequentialHint: true },
 			inputSchema: { type: 'object', properties: KEY_PROPERTY, required: ['key'] },
+			outputSchema: MODAL_OUTCOME_SCHEMA,
 			async execute({ key }: { key: string }, call?: UmbWebMcpToolCall) {
 				const modal = watcher.get(key);
 				const outcome = startOutcome();
@@ -240,6 +304,7 @@ export function createModalTools(host: UmbControllerHost): Array<UmbWebMcpTool> 
 			title: 'Close modal',
 			description: 'Closes an open modal without submitting it, as its cancel or close button does.',
 			inputSchema: { type: 'object', properties: KEY_PROPERTY, required: ['key'] },
+			outputSchema: MODAL_OUTCOME_SCHEMA,
 			async execute({ key }: { key: string }, call?: UmbWebMcpToolCall) {
 				const modal = watcher.get(key);
 				const outcome = startOutcome();

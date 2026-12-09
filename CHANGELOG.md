@@ -10,8 +10,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Added
 
-- Tools with a fixed result shape register an `outputSchema` (Chrome 159+), and `umbraco_get_tool_description`
-  returns it. Toolset tools can declare one too.
+- Every tool registers an `outputSchema` (Chrome 159+), so agents know what it returns; `umbraco_get_tool_description`
+  returns it too. Toolset tools can declare one as well.
 - Agents are asked to wait while tools are still registering, through `document.modelContext.waitForToolsUntil`
   (Chrome 160+): when the backoffice starts, and after each navigation until the section's or workspace's tools have
   arrived.

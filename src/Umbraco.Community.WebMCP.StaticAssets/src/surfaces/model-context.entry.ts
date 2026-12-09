@@ -21,6 +21,7 @@ export const onInit: UmbEntryPointOnInit = (_host, extensionRegistry) => {
 					properties: { name: { type: 'string', description: 'The tool name, such as umbraco_open_document.' } },
 					required: ['name'],
 				},
+				outputSchema: { type: 'string' },
 				annotations: { readOnlyHint: true },
 				async execute({ name }: { name: string }) {
 					return umbWebMcpToolHub.describe(String(name).replace(/^webmcp_/, '')).description;
