@@ -1,6 +1,7 @@
 # Tools
 
-*Last checked: 13-10-2026, against WebMCP (W3C Community Group draft of 02-10-2026). The annotation names come from
+*Last checked: 09-12-2026, against WebMCP (W3C Community Group draft of 02-10-2026) and Chrome's
+[WebMCP updates](https://developer.chrome.com/docs/ai/webmcp/updates) (26-11-2026). The annotation names come from
 the draft and may change.*
 
 The tools this package registers, and how to call them. Most tools read the backoffice extension registry, so they
@@ -69,7 +70,10 @@ current user's permissions still apply. The host decides what to do with them; f
   modal's value, and that text may have been written to manipulate an agent. Tools that return only aliases, keys,
   flags and labels from extension manifests aren't marked. It's a label, not a defence; the defence is approval on
   consequential calls.
-- **`debugging`:** set on every tool, because this package is for development and testing.
+- **`debugging`:** set on every tool by default, because this package is for development and testing.
+  General-purpose agents, such as Gemini in Chrome, may leave debugging tools out. To offer the tools to them, set
+  `Umbraco:Community:WebMCP:DebuggingAnnotation` to `false` (see the [README](../README.md#enabling)). A tool's own
+  `debugging` annotation wins over the setting.
 
 ## Behaviour
 
@@ -147,6 +151,17 @@ the [README](../README.md#driving-it-from-claude-code) for agents.
   an agent thousands of tokens a turn. `umbraco_get_tool_description` returns the rest.
 - **Errors come back as results.** WebMCP reports an `execute` that throws as a generic `UnknownError`, so a failed
   call resolves with `{ "error": "..." }` instead. A call missing a required parameter names the expected ones.
+- **Results are JSON, and every tool describes its own.** WebMCP serialises what a tool returns, so `executeTool`
+  resolves with a JSON string. Each tool registers an `outputSchema` (Chrome 159+) for a successful call, offered with
+  the `{ "error": "..." }` alternative. Where the result depends on the input, keys that only some inputs return are
+  optional. `umbraco_get_tool_description` returns the schema too.
+- **Agents are asked to wait while tools register** (Chrome 160+, `document.modelContext.waitForToolsUntil`). Tools
+  arrive after the backoffice starts, and change when the agent moves to another section or opens a workspace. So the
+  package holds agents until registrations have settled, and for a workspace until it has registered its tools. Chrome
+  stops waiting after 10 seconds. Chrome's guidance on when a page may call it is written for multi-page sites. In
+  Chrome Canary 161 the calls are accepted, but whether agents honour them can't be seen from outside: the page's own
+  `getTools()` doesn't wait, even for a call made in `<head>`, and the DevTools protocol has no event for it. So treat
+  it as best effort; tools that open a workspace still wait for it themselves.
 - **From a script,** `document.modelContext.getTools()` lists the tools and `executeTool(tool, input)` runs one:
 
   ```js
@@ -156,6 +171,8 @@ the [README](../README.md#driving-it-from-claude-code) for agents.
   ```
 
   Chrome 155 deprecates passing the input as a JSON string, which Chrome 154 still needs;
-  `benchmarks/tests/webmcp-tools.ts` handles both. In a browser without WebMCP, such as Playwright's bundled
+  `benchmarks/tests/webmcp-tools.ts` handles both. From Chrome 160, `getTools()` returns `Tool` objects: read their
+  properties by name, because spreading, `JSON.stringify` and `structuredClone` don't copy them. The helper also checks
+  each result against the tool's `outputSchema` when the browser exposes one. In a browser without WebMCP, such as Playwright's bundled
   Chromium, load [Google's WebMCP polyfill](https://github.com/GoogleChromeLabs/webmcp-tools) first
   (`benchmarks/tests/webmcp/webmcp-polyfill.js`, with `page.addInitScript`).

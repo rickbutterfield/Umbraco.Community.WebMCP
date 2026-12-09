@@ -51,6 +51,20 @@ export default defineConfig({
 			},
 		},
 		{
+			// The same WebMCP tests in Chrome Canary, which gets WebMCP changes first (Chrome 160 brought Tool objects and
+			// waitForToolsUntil); needs Chrome Canary installed
+			name: 'webmcp-canary',
+			testMatch: 'webmcp/**/*.spec.ts',
+			dependencies: ['setup'],
+			use: {
+				...devices['Desktop Chrome'],
+				channel: 'chrome-canary',
+				launchOptions: { args: ['--enable-features=WebMCP,WebMCPTesting'] },
+				ignoreHTTPSErrors: true,
+				storageState: STORAGE_STATE,
+			},
+		},
+		{
 			// The same WebMCP tests in Playwright's bundled Chromium, with Google's WebMCP polyfill instead of Chrome's
 			name: 'webmcp-polyfill',
 			testMatch: 'webmcp/**/*.spec.ts',

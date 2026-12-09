@@ -1,6 +1,7 @@
 import type { UmbWebMcpToolsetApi } from '../extension-types.ts';
 import type { UmbWebMcpTool, UmbWebMcpToolCall } from '../model-context.ts';
 import { startOutcome } from '../outcome.ts';
+import { DOCUMENT_STATE_SCHEMA, OK_SCHEMA, SAVE_DOCUMENT_SCHEMA } from '../output-schemas.ts';
 import { toPlain, waitUntil, whenWorkspaceReady } from '../utils.ts';
 import {
 	configToObject,
@@ -42,6 +43,65 @@ const CULTURES_PROPERTY = {
 		description:
 			'For documents that vary by culture: the cultures to act on, such as ["en-US", "da"], from variantOptions in umbraco_get_document_state. The tool answers the dialog that asks which variants, as choosing them there does.',
 	},
+};
+
+const ELEMENT_TYPE_SCHEMA = {
+	type: 'object',
+	properties: {
+		alias: { type: 'string' },
+		name: { type: 'string' },
+		variesByCulture: { type: 'boolean' },
+		variesBySegment: { type: 'boolean' },
+		properties: {
+			type: 'array',
+			items: {
+				type: 'object',
+				properties: {
+					alias: { type: 'string' },
+					name: { type: 'string' },
+					dataTypeKey: { type: 'string' },
+					editorAlias: { type: ['string', 'null'] },
+					variesByCulture: { type: 'boolean' },
+					variesBySegment: { type: 'boolean' },
+				},
+			},
+		},
+	},
+};
+
+const VALUE_SHAPE_SCHEMA = {
+	type: 'object',
+	properties: {
+		alias: { type: 'string', description: 'Only when asked by alias.' },
+		culture: { type: ['string', 'null'], description: 'Only when asked by alias.' },
+		segment: { type: ['string', 'null'], description: 'Only when asked by alias.' },
+		dataTypeKey: { type: 'string' },
+		dataTypeName: { type: 'string' },
+		editorAlias: { type: ['string', 'null'] },
+		editorUiAlias: { type: ['string', 'null'] },
+		shape: { type: 'string', description: 'The stored value type, written as TypeScript.' },
+		example: {},
+		notes: { type: 'array', items: { type: 'string' } },
+		inferred: { type: 'boolean', description: 'True when the editor is unknown and shape comes from the current value.' },
+		allowedValues: { type: 'array' },
+		config: { type: 'object', description: 'The data type configuration by alias.' },
+		blockTypes: {
+			type: 'array',
+			description: 'Only for block editors.',
+			items: {
+				type: 'object',
+				properties: {
+					label: { type: 'string' },
+					contentElementTypeKey: { type: 'string' },
+					contentElementType: ELEMENT_TYPE_SCHEMA,
+					settingsElementTypeKey: { type: 'string' },
+					settingsElementType: ELEMENT_TYPE_SCHEMA,
+				},
+			},
+		},
+		currentValue: { description: 'Only when asked by alias.' },
+	},
+	required: ['dataTypeKey', 'editorAlias', 'editorUiAlias', 'shape', 'notes', 'inferred', 'config'],
 };
 
 /** A property of the open document, with the key of its data type. */
@@ -391,6 +451,7 @@ export class UmbDocumentWebMcpToolset extends UmbControllerBase implements UmbWe
 				description:
 					'Returns the document open in the workspace, including unsaved edits: key, variants and names, variantOptions (every culture it can have, including ones not created yet, with whether each is mandatory or read-only), the document type properties and the current property values.',
 				annotations: { readOnlyHint: true, untrustedContentHint: true },
+				outputSchema: DOCUMENT_STATE_SCHEMA,
 				execute: () => this.#getState(),
 			},
 			{
@@ -402,6 +463,7 @@ export class UmbDocumentWebMcpToolset extends UmbControllerBase implements UmbWe
 					properties: { name: { type: 'string' }, ...VARIANT_PROPERTIES },
 					required: ['name'],
 				},
+				outputSchema: OK_SCHEMA,
 				execute: async (input: UmbVariantInput & { name: string }, call?: UmbWebMcpToolCall) => {
 					(await this.#getReadyWorkspace(call?.signal)).setName(input.name, toVariantId(input));
 					return { ok: true };
@@ -425,6 +487,7 @@ export class UmbDocumentWebMcpToolset extends UmbControllerBase implements UmbWe
 						...VARIANT_PROPERTIES,
 					},
 				},
+				outputSchema: VALUE_SHAPE_SCHEMA,
 				execute: (input: UmbVariantInput & { alias?: string; dataTypeKey?: string } = {}) =>
 					this.#getPropertyValueShape(input),
 			},
@@ -442,6 +505,7 @@ export class UmbDocumentWebMcpToolset extends UmbControllerBase implements UmbWe
 					},
 					required: ['alias', 'value'],
 				},
+				outputSchema: OK_SCHEMA,
 				execute: async (input: UmbVariantInput & { alias: string; value: unknown }, call?: UmbWebMcpToolCall) => {
 					const workspace = await this.#getReadyWorkspace(call?.signal);
 					await workspace.setPropertyValue(input.alias, input.value, toVariantId(input));
@@ -455,6 +519,7 @@ export class UmbDocumentWebMcpToolset extends UmbControllerBase implements UmbWe
 					'Saves the open document, as the Save button does, and returns any notifications it showed. Validation failures are returned as an error. For a document that varies by culture, pass cultures to save those variants; without them, the dialog to choose variants stays open and completed is false.',
 				annotations: { consequentialHint: true, untrustedContentHint: true },
 				inputSchema: { type: 'object', properties: CULTURES_PROPERTY },
+				outputSchema: SAVE_DOCUMENT_SCHEMA,
 				execute: async ({ cultures }: { cultures?: Array<string> } = {}, call?: UmbWebMcpToolCall) => {
 					const selection = cultures?.length ? await this.#selectCultures(cultures, false) : undefined;
 					const outcome = startOutcome();
@@ -473,6 +538,7 @@ export class UmbDocumentWebMcpToolset extends UmbControllerBase implements UmbWe
 					'Saves and publishes the open document, as the Save and publish button does, and returns the notifications it showed. For a document that varies by culture, pass cultures to publish those variants; mandatory languages that are not published yet must be included. Without cultures, the dialog to choose variants stays open and completed is false.',
 				annotations: { consequentialHint: true, untrustedContentHint: true },
 				inputSchema: { type: 'object', properties: CULTURES_PROPERTY },
+				outputSchema: SAVE_DOCUMENT_SCHEMA,
 				execute: async ({ cultures }: { cultures?: Array<string> } = {}, call?: UmbWebMcpToolCall) => {
 					if (!this.#publishing) throw new Error('Publishing is not available for this document.');
 					const publishing = this.#publishing;

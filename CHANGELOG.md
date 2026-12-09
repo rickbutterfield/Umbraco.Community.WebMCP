@@ -8,6 +8,28 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Every tool registers an `outputSchema` (Chrome 159+), so agents know what it returns; `umbraco_get_tool_description`
+  returns it too. Toolset tools can declare one as well.
+- Agents are asked to wait while tools are still registering, through `document.modelContext.waitForToolsUntil`
+  (Chrome 160+): when the backoffice starts, and after each navigation until the section's or workspace's tools have
+  arrived.
+- `Umbraco:Community:WebMCP:DebuggingAnnotation` (default `true`). Set it to `false` to leave WebMCP's `debugging`
+  annotation off the tools, so general-purpose agents don't filter them out.
+
+### Changed
+
+- Tools return their results to WebMCP as values, which WebMCP serialises, instead of as JSON strings. Scripts calling
+  `executeTool` still get a JSON string. In browsers or polyfills that JSON-encode every result, strings were
+  encoded twice.
+- The benchmarks use Google's WebMCP polyfill 0.2.0 (`Tool` objects, `outputSchema`) and check results against each
+  tool's `outputSchema`.
+
+### Removed
+
+- The fallbacks for `navigator.modelContext` and `unregisterTool`, which Chrome removed in versions 152 and 148.
+
 ## [1.0.0-alpha.2] - 2026-10-20
 
 ### Added

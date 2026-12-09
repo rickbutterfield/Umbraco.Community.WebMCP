@@ -65,6 +65,8 @@ served in the `Development` environment:
 
 - `Enabled` is the default for every surface.
 - `ModelContext` registers the tools with WebMCP (`document.modelContext`).
+- `DebuggingAnnotation` (default `true`) marks the tools with WebMCP's `debugging` annotation. General-purpose agents,
+  such as Gemini in Chrome, may leave debugging tools out; set it to `false` to offer the tools to them.
 
 When no surface is enabled, nothing is loaded. `benchmarks/tests/surfaces` checks which entry points a running site
 serves.
