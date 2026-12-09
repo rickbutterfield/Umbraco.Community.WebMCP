@@ -24,4 +24,11 @@ public class WebMcpOptions
     /// follows <see cref="Enabled"/>.
     /// </summary>
     public bool? ModelContext { get; set; }
+
+    /// <summary>
+    /// Whether tools registered with WebMCP carry its <c>debugging</c> annotation, which tells general-purpose agents
+    /// (such as Gemini in Chrome) to leave them out and keeps them for developer tooling. Defaults to <c>true</c>. Set it
+    /// to <c>false</c> to offer the tools to general-purpose agents. A tool's own annotation overrides it.
+    /// </summary>
+    public bool DebuggingAnnotation { get; set; } = true;
 }

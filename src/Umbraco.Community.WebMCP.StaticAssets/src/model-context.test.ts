@@ -40,21 +40,35 @@ const describedTool = (name: string, description: string, inputSchema?: object):
  * Installs a fake `document.modelContext` for the duration of a test and, unless `attach` is false, attaches the hub to
  * it as the WebMCP surface does.
  */
-function installFakeModelContext({ attach = true } = {}) {
+function installFakeModelContext({
+	attach = true,
+	waitForToolsUntil = false,
+	registered,
+}: {
+	attach?: boolean;
+	/** Whether the fake has waitForToolsUntil, as Chrome 160 and later do. */
+	waitForToolsUntil?: boolean;
+	/** What registerTool returns; WebMCP resolves it once other documents can see the tool. */
+	registered?: () => Promise<void>;
+} = {}) {
 	const registrations: Array<FakeRegistration> = [];
+	const holds: Array<Promise<unknown>> = [];
 	Object.defineProperty(document, 'modelContext', {
 		configurable: true,
 		value: {
 			registerTool(registration: FakeRegistration, options?: { signal?: AbortSignal }) {
 				registrations.push({ ...registration, signal: options?.signal });
+				return registered?.();
 			},
+			...(waitForToolsUntil ? { waitForToolsUntil: (promise: Promise<unknown>) => holds.push(promise) } : {}),
 		},
 	});
 	let detach = attach ? umbWebMcpToolHub.attachModelContext() : undefined;
 	return {
 		registrations,
+		holds,
 		active: () => registrations.filter((x) => !x.signal?.aborted),
-		attach: () => (detach = umbWebMcpToolHub.attachModelContext()),
+		attach: (options?: { debugging?: boolean }) => (detach = umbWebMcpToolHub.attachModelContext(options)),
 		detach: () => detach?.(),
 		uninstall: () => {
 			detach?.();
@@ -489,6 +503,108 @@ describe('UmbWebMcpToolHub', () => {
 			await fake.registrations.find((x) => x.name === name)!.execute({}, { signal: controller.signal });
 
 			expect(seen).to.equal(controller.signal);
+		});
+	});
+
+	describe('the debugging annotation', () => {
+		let fake: ReturnType<typeof installFakeModelContext>;
+
+		afterEach(() => fake.uninstall());
+
+		it('marks tools as debugging by default', () => {
+			fake = installFakeModelContext();
+			const name = uniqueName();
+			registerTools([tool(name, 1)], new AbortController().signal);
+
+			expect(fake.registrations.find((x) => x.name === name)!.annotations).to.deep.equal({ debugging: true });
+		});
+
+		it('leaves the mark off when the surface is attached without it', () => {
+			fake = installFakeModelContext({ attach: false });
+			fake.attach({ debugging: false });
+			const name = uniqueName();
+			registerTools([tool(name, 1)], new AbortController().signal);
+
+			expect(fake.registrations.find((x) => x.name === name)!.annotations).to.deep.equal({ debugging: false });
+		});
+
+		it("lets a tool's own annotation win", () => {
+			fake = installFakeModelContext({ attach: false });
+			fake.attach({ debugging: false });
+			const name = uniqueName();
+			registerTools([{ ...tool(name, 1), annotations: { debugging: true } }], new AbortController().signal);
+
+			expect(fake.registrations.find((x) => x.name === name)!.annotations).to.deep.equal({ debugging: true });
+		});
+	});
+
+	describe('holding agents while tools register (waitForToolsUntil)', () => {
+		const original = location.pathname + location.search;
+		let fake: ReturnType<typeof installFakeModelContext>;
+		const settled = (promise: Promise<unknown>) => {
+			let done = false;
+			promise.then(() => (done = true));
+			return () => done;
+		};
+		const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+		afterEach(() => {
+			fake.uninstall();
+			history.replaceState(null, '', original);
+		});
+
+		it('asks agents to wait when the surface attaches, until registrations go quiet', async () => {
+			fake = installFakeModelContext({ waitForToolsUntil: true });
+
+			expect(fake.holds).to.have.length(1);
+			const name = uniqueName();
+			registerTools([tool(name, 1)], new AbortController().signal);
+			await Promise.all(fake.holds);
+			expect(fake.registrations.some((x) => x.name === name)).to.equal(true);
+		});
+
+		it('keeps agents waiting until WebMCP has taken the pending registrations', async () => {
+			let finish!: () => void;
+			// Only this test's tool waits, not the tools that earlier tests left registered with the hub
+			let gate: Promise<void> | undefined;
+			fake = installFakeModelContext({ waitForToolsUntil: true, registered: () => gate ?? Promise.resolve() });
+			await Promise.all(fake.holds);
+			gate = new Promise<void>((resolve) => (finish = resolve));
+			registerTools([tool(uniqueName(), 1)], new AbortController().signal);
+			const isDone = settled(fake.holds[fake.holds.length - 1]);
+
+			await pause(400);
+			expect(isDone()).to.equal(false);
+			finish();
+			await fake.holds[fake.holds.length - 1];
+		});
+
+		it('holds agents after navigating to a workspace until its tools are registered', async () => {
+			fake = installFakeModelContext({ waitForToolsUntil: true });
+			await Promise.all(fake.holds);
+			const before = fake.holds.length;
+			history.pushState(null, '', '/umbraco/section/content/workspace/document/edit/held-key');
+			window.dispatchEvent(new Event('changestate'));
+			expect(fake.holds.length).to.equal(before + 1);
+			const isDone = settled(fake.holds[before]);
+
+			// Longer than registrations stay quiet for, as a workspace loading its entity does
+			await pause(400);
+			expect(isDone()).to.equal(false);
+			const controller = new AbortController();
+			registerTools([tool(uniqueName(), 1)], controller.signal, 'workspace');
+			await fake.holds[before];
+			controller.abort();
+		});
+
+		it('stops listening for navigation when the surface detaches', async () => {
+			fake = installFakeModelContext({ waitForToolsUntil: true });
+			await Promise.all(fake.holds);
+			fake.detach();
+			const before = fake.holds.length;
+			window.dispatchEvent(new Event('changestate'));
+
+			expect(fake.holds).to.have.length(before);
 		});
 	});
 
