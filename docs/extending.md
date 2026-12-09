@@ -1,6 +1,7 @@
 # Adding tools from a package
 
-*Last checked: 08-10-2026, against WebMCP (W3C Community Group draft of 02-10-2026). The annotation names come from
+*Last checked: 09-12-2026, against WebMCP (W3C Community Group draft of 02-10-2026) and Chrome's
+[WebMCP updates](https://developer.chrome.com/docs/ai/webmcp/updates) (26-11-2026). The annotation names come from
 the draft and may change.*
 
 Packages add tools by registering toolset extensions. If this package isn't installed, nothing reads those manifests,
@@ -45,8 +46,9 @@ export class MyOrderWebMcpToolset extends UmbControllerBase {
 export { MyOrderWebMcpToolset as api };
 ```
 
-Each tool has a `name`, a `description` written for an agent, an optional JSON Schema `inputSchema`, optional
-`annotations` and an `execute(input, call)` that returns a JSON-serialisable result. `call.signal` aborts when the
+Each tool has a `name`, a `description` written for an agent, an optional JSON Schema `inputSchema`, an optional
+JSON Schema `outputSchema` for its result, optional `annotations` and an `execute(input, call)` that returns a
+JSON-serialisable result. Return the value itself, not a JSON string: WebMCP serialises it. `call.signal` aborts when the
 caller cancels; see the guidelines.
 `src/Umbraco.Community.WebMCP.StaticAssets/src/workspace/document.workspace-toolset.ts` is a complete example.
 
@@ -105,12 +107,16 @@ condition: it shows or hides the page's buttons, not the page.
   property values, a modal's value) may contain text written to manipulate an agent. That includes tools that change
   data and return the result, such as a save that returns the saved values. Output made only of aliases, keys, flags
   and manifest labels doesn't need it.
+- **Describe a fixed result shape with `outputSchema`.** Harnesses may check results against it, so a wrong schema is
+  worse than none: mark `required` only for keys that are always there, allow `null` where it can occur, and leave out
+  the schema when the shape depends on the input. Describe the successful result only; this package adds the
+  `{ "error": "..." }` alternative for a failed call. Keep it short, because clients may repeat it in every prompt.
 - **Honour `call.signal`.** If your tool waits for a modal, a request or conditions to settle, stop waiting and reject
   with `signal.reason` when the signal aborts. This package's `runWithoutBlocking` and `waitForQuiet`
   (`src/Umbraco.Community.WebMCP.StaticAssets/src/utils.ts`) show the pattern, including clearing timers. They aren't exported,
   because packages shouldn't depend on this one. Cancelling ends the wait; it can't undo an action that has started.
-- **Keep a shared name's schema stable.** When the newest registration of a name has a different description or
-  input schema, the name is registered with WebMCP again so agents see the change, and the old schema is restored when
+- **Keep a shared name's schema stable.** When the newest registration of a name has a different description,
+  schema or annotations, the name is registered with WebMCP again so agents see the change, and the old schema is restored when
   that registration goes. Each change refreshes the agent's tool list, so don't build descriptions from data that
   changes on every registration.
 
