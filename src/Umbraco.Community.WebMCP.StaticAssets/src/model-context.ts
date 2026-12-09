@@ -20,6 +20,11 @@ export interface UmbWebMcpTool<TInput = any> {
 	title?: string;
 	description: string;
 	inputSchema?: object;
+	/**
+	 * A JSON Schema for what `execute` resolves with, when it succeeds. WebMCP gets it with an alternative for the
+	 * `{ error }` object a failed call returns, so tool authors describe only the success case.
+	 */
+	outputSchema?: object;
 	annotations?: UmbWebMcpToolAnnotations;
 	execute(input: TInput, call?: UmbWebMcpToolCall): Promise<unknown>;
 }
@@ -27,19 +32,35 @@ export interface UmbWebMcpTool<TInput = any> {
 interface ModelContext {
 	registerTool(
 		tool: Omit<UmbWebMcpTool, 'execute'> & {
-			execute(input: object, client?: { signal?: AbortSignal }): Promise<string>;
+			execute(input: object, client?: { signal?: AbortSignal }): Promise<unknown>;
 		},
 		options?: { signal?: AbortSignal },
 	): Promise<void> | void;
-	// Early Chrome previews exposed this instead of honouring the abort signal.
-	unregisterTool?(name: string): void;
+	// Chrome 160 and later: tells agents to wait for tools that are still being registered.
+	waitForToolsUntil?(promise: Promise<unknown>): void;
 }
 
 /**
- * The spec places the API on `document`; early Chrome previews and polyfills put it on `navigator`.
+ * WebMCP, where the browser supports it: Chrome's own or a polyfill's.
  */
 export function getModelContext(): ModelContext | undefined {
-	return (document as any).modelContext ?? (navigator as any).modelContext;
+	return (document as any).modelContext;
+}
+
+/**
+ * What a call that failed returns over WebMCP, so the agent sees why.
+ */
+const ERROR_OUTPUT_SCHEMA = {
+	type: 'object',
+	properties: { error: { type: 'string' } },
+	required: ['error'],
+};
+
+/**
+ * The output schema WebMCP gets: the tool's own, or the error a failed call returns.
+ */
+function modelContextOutputSchema(tool: UmbWebMcpTool) {
+	return tool.outputSchema ? { anyOf: [tool.outputSchema, ERROR_OUTPUT_SCHEMA] } : undefined;
 }
 
 /**
@@ -122,7 +143,12 @@ function modelContextDescription(tool: UmbWebMcpTool) {
  * What an agent sees of a tool and so what decides whether WebMCP needs the tool registered again.
  */
 function schemaOf(tool: UmbWebMcpTool) {
-	return stableStringify({ description: modelContextDescription(tool), inputSchema: tool.inputSchema ?? null });
+	return stableStringify({
+		description: modelContextDescription(tool),
+		inputSchema: tool.inputSchema ?? null,
+		outputSchema: tool.outputSchema ?? null,
+		annotations: tool.annotations ?? null,
+	});
 }
 
 /**
@@ -241,13 +267,14 @@ class UmbWebMcpToolHub {
 	}
 
 	/**
-	 * The full description of the registration handling `name`: title, description, input schema and annotations.
+	 * The full description of the registration handling `name`: title, description, input and output schemas and
+	 * annotations.
 	 */
 	describe(name: string) {
 		const stack = this.#stacks.get(name);
 		if (!stack?.length) throw new Error(`No WebMCP tool named "${name}" is registered right now.`);
-		const { title, description, inputSchema, annotations } = stack[stack.length - 1].tool;
-		return { name, title, description, inputSchema, annotations };
+		const { title, description, inputSchema, outputSchema, annotations } = stack[stack.length - 1].tool;
+		return { name, title, description, inputSchema, outputSchema, annotations };
 	}
 
 	async call(name: string, input?: object, call: UmbWebMcpToolCall = {}) {
@@ -318,13 +345,15 @@ class UmbWebMcpToolHub {
 					title: tool.title,
 					description: modelContextDescription(tool),
 					inputSchema: tool.inputSchema,
+					outputSchema: modelContextOutputSchema(tool),
 					annotations: { debugging: true, ...tool.annotations },
+					// WebMCP serialises what this returns as JSON, so return the value itself, as outputSchema describes it
 					execute: async (input, client) => {
 						try {
-							return JSON.stringify(await this.call(tool.name, input, { signal: client?.signal }));
+							return await this.call(tool.name, input, { signal: client?.signal });
 						} catch (error) {
 							// WebMCP reports a thrown error as a generic UnknownError, so the agent would never see why
-							return JSON.stringify({ error: error instanceof Error ? error.message : String(error) });
+							return { error: error instanceof Error ? error.message : String(error) };
 						}
 					},
 				},
@@ -340,11 +369,6 @@ class UmbWebMcpToolHub {
 		if (!registration) return;
 		this.#modelContextRegistrations.delete(name);
 		registration.controller.abort();
-		try {
-			getModelContext()?.unregisterTool?.(name);
-		} catch {
-			// Already removed by the abort signal.
-		}
 	}
 }
 

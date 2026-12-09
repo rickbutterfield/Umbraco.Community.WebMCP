@@ -23,8 +23,10 @@ interface FakeRegistration {
 	name: string;
 	description: string;
 	inputSchema?: object;
+	outputSchema?: object;
+	annotations?: Record<string, boolean>;
 	signal?: AbortSignal;
-	execute(input: object, client?: { signal?: AbortSignal }): Promise<string>;
+	execute(input: object, client?: { signal?: AbortSignal }): Promise<unknown>;
 }
 
 const describedTool = (name: string, description: string, inputSchema?: object): UmbWebMcpTool => ({
@@ -410,12 +412,44 @@ describe('UmbWebMcpToolHub', () => {
 			expect(fake.active().filter((x) => x.name === name)).to.have.length(0);
 		});
 
-		it('returns results to WebMCP as JSON', async () => {
+		it('returns results to WebMCP as values, which WebMCP serialises', async () => {
 			const name = uniqueName();
 			registerTools([tool(name, { ok: true })], new AbortController().signal);
 
 			const registration = fake.registrations.find((x) => x.name === name)!;
-			expect(await registration.execute({})).to.equal('{"ok":true}');
+			expect(await registration.execute({})).to.deep.equal({ ok: true });
+		});
+
+		it('gives WebMCP the output schema, with the error a failed call returns as an alternative', () => {
+			const name = uniqueName();
+			const outputSchema = { type: 'object', properties: { ok: { type: 'boolean' } } };
+			registerTools([{ ...tool(name, { ok: true }), outputSchema }], new AbortController().signal);
+
+			const registration = fake.registrations.find((x) => x.name === name)!;
+			expect(registration.outputSchema).to.deep.equal({
+				anyOf: [
+					outputSchema,
+					{ type: 'object', properties: { error: { type: 'string' } }, required: ['error'] },
+				],
+			});
+		});
+
+		it('leaves out the output schema for a tool without one', () => {
+			const name = uniqueName();
+			registerTools([tool(name, 1)], new AbortController().signal);
+
+			expect(fake.registrations.find((x) => x.name === name)!.outputSchema).to.equal(undefined);
+		});
+
+		it('registers again when the output schema changes', () => {
+			const name = uniqueName();
+			registerTools([{ ...tool(name, 1), outputSchema: { type: 'number' } }], new AbortController().signal);
+			registerTools([{ ...tool(name, 1), outputSchema: { type: 'integer' } }], new AbortController().signal);
+
+			expect(fake.active().filter((x) => x.name === name)).to.have.length(1);
+			expect(fake.active().find((x) => x.name === name)!.outputSchema).to.deep.include({
+				anyOf: [{ type: 'integer' }, { type: 'object', properties: { error: { type: 'string' } }, required: ['error'] }],
+			});
 		});
 
 		it('returns errors to WebMCP instead of throwing, so the agent sees the message', async () => {
@@ -433,7 +467,7 @@ describe('UmbWebMcpToolHub', () => {
 			);
 
 			const registration = fake.registrations.find((x) => x.name === name)!;
-			expect(JSON.parse(await registration.execute({}))).to.deep.equal({
+			expect(await registration.execute({})).to.deep.equal({
 				error: `${name} needs key. Its parameters are: key.`,
 			});
 		});
@@ -577,6 +611,13 @@ describe('UmbWebMcpToolHub', () => {
 				description: 'Opens a thing. Then does more.',
 				inputSchema: { type: 'object' },
 			});
+		});
+
+		it('includes the output schema', () => {
+			const name = uniqueName();
+			registerTools([{ ...tool(name, 1), outputSchema: { type: 'number' } }], new AbortController().signal);
+
+			expect(umbWebMcpToolHub.describe(name).outputSchema).to.deep.equal({ type: 'number' });
 		});
 
 		it('rejects describing an unknown tool', () => {
