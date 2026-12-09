@@ -4,6 +4,7 @@ import {
 	type UmbWebMcpToolAnnotations,
 	type UmbWebMcpToolCall,
 } from '../model-context.ts';
+import { ENTITY_ACTION_SCHEMA } from '../output-schemas.ts';
 import { startOutcome } from '../outcome.ts';
 import { findAction, runWithoutBlocking, waitForQuiet } from '../utils.ts';
 import type { UmbControllerHost } from '@umbraco-cms/backoffice/controller-api';
@@ -106,6 +107,7 @@ export function createEntityActionTools(host: UmbControllerHost): Array<UmbWebMc
 			title: text.title,
 			description: text.description,
 			annotations,
+			outputSchema: ENTITY_ACTION_SCHEMA,
 			inputSchema: {
 				type: 'object',
 				properties: {

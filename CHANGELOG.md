@@ -8,6 +8,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Tools have an `outputSchema`, which WebMCP in Chrome 159 and later passes to agents, so they know what a tool
+  returns. It describes a successful call; a failed call still returns `{ error }`.
+
 ## [1.0.0-alpha.2] - 2026-10-20
 
 ### Added

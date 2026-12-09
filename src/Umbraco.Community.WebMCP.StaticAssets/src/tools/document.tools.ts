@@ -1,4 +1,5 @@
 import { openPath, umbWebMcpToolHub, type UmbWebMcpTool, type UmbWebMcpToolCall } from '../model-context.ts';
+import { OPEN_PATH_SCHEMA, SAVE_DOCUMENT_SCHEMA } from '../output-schemas.ts';
 import type { UmbControllerHost } from '@umbraco-cms/backoffice/controller-api';
 import {
 	UMB_CREATE_DOCUMENT_WORKSPACE_PATH_PATTERN,
@@ -40,6 +41,18 @@ export function createDocumentTools(host: UmbControllerHost): Array<UmbWebMcpToo
 					},
 				},
 			},
+			outputSchema: {
+				type: 'array',
+				items: {
+					type: 'object',
+					properties: {
+						key: { type: 'string' },
+						name: { type: 'string' },
+						description: { type: ['string', 'null'] },
+					},
+					required: ['key', 'name', 'description'],
+				},
+			},
 			async execute({ parentDocumentKey }: { parentDocumentKey?: string }) {
 				const parentDocumentType = parentDocumentKey ? await getDocumentTypeOf(parentDocumentKey) : null;
 				const { data, error } = await documentTypeStructureRepository.requestAllowedChildrenOf(
@@ -69,6 +82,7 @@ export function createDocumentTools(host: UmbControllerHost): Array<UmbWebMcpToo
 				},
 				required: ['documentTypeKey'],
 			},
+			outputSchema: OPEN_PATH_SCHEMA,
 			async execute(
 				{ documentTypeKey, parentDocumentKey }: { documentTypeKey: string; parentDocumentKey?: string },
 				call?: UmbWebMcpToolCall,
@@ -118,6 +132,7 @@ export function createDocumentTools(host: UmbControllerHost): Array<UmbWebMcpToo
 				},
 				required: ['documentType'],
 			},
+			outputSchema: SAVE_DOCUMENT_SCHEMA,
 			async execute(
 				input: {
 					documentType: string;
@@ -182,6 +197,7 @@ export function createDocumentTools(host: UmbControllerHost): Array<UmbWebMcpToo
 				properties: { documentKey: { type: 'string' } },
 				required: ['documentKey'],
 			},
+			outputSchema: OPEN_PATH_SCHEMA,
 			async execute({ documentKey }: { documentKey: string }, call?: UmbWebMcpToolCall) {
 				return openPath(
 					UMB_EDIT_DOCUMENT_WORKSPACE_PATH_PATTERN.generateAbsolute({ unique: documentKey }),
