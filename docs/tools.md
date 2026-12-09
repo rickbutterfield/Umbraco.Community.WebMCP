@@ -158,8 +158,10 @@ the [README](../README.md#driving-it-from-claude-code) for agents.
 - **Agents are asked to wait while tools register** (Chrome 160+, `document.modelContext.waitForToolsUntil`). Tools
   arrive after the backoffice starts, and change when the agent moves to another section or opens a workspace. So the
   package holds agents until registrations have settled, and for a workspace until it has registered its tools. Chrome
-  stops waiting after 10 seconds. Chrome's guidance on when a page may call it is written for multi-page sites; it
-  isn't verified yet that Chrome honours the calls a single-page app like the backoffice makes after it has loaded.
+  stops waiting after 10 seconds. Chrome's guidance on when a page may call it is written for multi-page sites. In
+  Chrome Canary 161 the calls are accepted, but whether agents honour them can't be seen from outside: the page's own
+  `getTools()` doesn't wait, even for a call made in `<head>`, and the DevTools protocol has no event for it. So treat
+  it as best effort; tools that open a workspace still wait for it themselves.
 - **From a script,** `document.modelContext.getTools()` lists the tools and `executeTool(tool, input)` runs one:
 
   ```js
