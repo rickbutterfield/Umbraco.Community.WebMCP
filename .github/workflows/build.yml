@@ -13,7 +13,8 @@ permissions:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    # Not ubuntu-latest: Playwright's --with-deps needs Ubuntu 24.04 package names
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
         with:
