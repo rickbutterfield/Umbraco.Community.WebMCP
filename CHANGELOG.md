@@ -33,6 +33,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 - The fallbacks for `navigator.modelContext` and `unregisterTool`, which Chrome removed in versions 152 and 148.
 
+### Fixed
+
+- `umbraco_select_picker_item` returned an empty selection, with no explanation, from a picker that keeps the choice
+  itself and clears its tree's selection (as Forms 17.0's Move to does). The result now has a `note` saying so.
+
 ## [1.0.0-alpha.2] - 2026-10-20
 
 ### Added
