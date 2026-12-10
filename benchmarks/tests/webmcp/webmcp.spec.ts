@@ -325,6 +325,9 @@ test('describes a block list value and saves the example it gives', async ({ pag
 });
 
 test('moves a form into a folder by picking the folder in the Move to picker', async ({ page, umbracoApi }) => {
+	// Forms 17.0.0's Move to leaves the form where it is, whether the folder is picked by this tool or by a click, so
+	// the last check fails. Playwright reports it if it starts passing, as after a Forms update.
+	test.fail(true, "Forms 17.0.0's Move to doesn't move a form into the picked folder");
 	const forms = new FormsApi(umbracoApi);
 	await forms.cleanUp(BENCH_FORM);
 	try {
@@ -340,12 +343,20 @@ test('moves a form into a folder by picking the folder in the Move to picker', a
 		expect(ran.completed).toBe(false);
 		const { key } = (await callWebMcp(page, 'umbraco_list_modals')).at(-1);
 
-		// Forms' Move to only lets folders be picked
+		// Forms' Move to only lets folders be picked. Forms 17.0 lists no forms at all, and shows the folders inside a
+		// collapsed root, which a user expands first.
 		const refused = await callWebMcp(page, 'umbraco_select_picker_item', { key, name: BENCH_FORM });
-		expect(refused.error).toContain("can't be picked");
+		expect(refused.error).toMatch(/can't be picked|No item named/);
+		const pickerItem = (name: string) =>
+			page.locator('umb-backoffice-modal-container umb-tree-item').filter({ hasText: name });
+		if (!(await pickerItem(BENCH_FOLDER).count())) {
+			await pickerItem('Forms').first().locator('#caret-button').click();
+			await expect(pickerItem(BENCH_FOLDER).last()).toBeVisible();
+		}
 
 		const picked = await callWebMcp(page, 'umbraco_select_picker_item', { key, name: BENCH_FOLDER });
-		expect(picked.selection).toEqual([{ unique: BENCH_FOLDER_ID, name: BENCH_FOLDER }]);
+		// Forms 17.0 keeps the choice itself and clears the tree's selection, which the tool says in a note
+		expect(picked.selection).toEqual(picked.note ? [] : [{ unique: BENCH_FOLDER_ID, name: BENCH_FOLDER }]);
 		// Only the modal's own buttons, not the actions on each row of the picker's tree
 		expect(picked.buttons.map((button: any) => button.label)).toEqual(['Cancel', 'Move']);
 		expect(picked.buttons.find((button: any) => button.label === 'Move').disabled).toBe(false);

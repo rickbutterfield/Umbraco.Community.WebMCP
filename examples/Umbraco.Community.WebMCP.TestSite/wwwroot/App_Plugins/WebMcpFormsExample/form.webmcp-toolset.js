@@ -596,8 +596,9 @@ export class WebMcpFormsToolset extends UmbControllerBase {
 	async #addWorkflow(input) {
 		const form = this.#form();
 		const type = await this.#findWorkflowType(input.workflowType);
-		if (!type.isConfigured) {
-			throw new Error(`"${type.name}" isn't configured on this site: ${type.configurationErrors.join(' ')}`);
+		// Forms 17.0 doesn't report isConfigured, so only an explicit false refuses
+		if (type.isConfigured === false) {
+			throw new Error(`"${type.name}" isn't configured on this site: ${(type.configurationErrors ?? []).join(' ')}`);
 		}
 		const stage = pick(input.stage ?? 'onSubmit', STAGES, 'workflow stage');
 		const name = (input.name ?? type.name).trim();
@@ -897,7 +898,7 @@ export class WebMcpFormsToolset extends UmbControllerBase {
 						alias: type.alias,
 						description: type.description,
 						group: type.group || undefined,
-						configured: type.isConfigured,
+						configured: type.isConfigured ?? true,
 						configurationErrors: type.configurationErrors?.length ? type.configurationErrors : undefined,
 						settings: visibleSettings(type).map(describeSetting),
 					})),
