@@ -1,4 +1,5 @@
 import { openPath, type UmbWebMcpTool, type UmbWebMcpToolCall } from '../model-context.ts';
+import { OPEN_PATH_SCHEMA } from '../output-schemas.ts';
 import type { UmbControllerHost } from '@umbraco-cms/backoffice/controller-api';
 import { createExtensionApi, UmbExtensionsManifestInitializer } from '@umbraco-cms/backoffice/extension-api';
 import { umbExtensionsRegistry } from '@umbraco-cms/backoffice/extension-registry';
@@ -15,6 +16,12 @@ const WORKSPACE_EDIT_PATH_PATTERN = new UmbPathPattern<{ unique: string }, { ent
 
 const BACKOFFICE_PATH_PATTERN = /\/section\/([^/]+)(?:\/workspace\/([^/]+)\/([^/]+)(?:\/([^/]+))?)?/;
 const SECTION_ALIAS_CONDITION = 'Umb.Condition.SectionAlias';
+
+const SECTION_SCHEMA = {
+	type: 'object',
+	properties: { alias: { type: 'string' }, label: { type: 'string' }, pathname: { type: 'string' } },
+	required: ['alias', 'label', 'pathname'],
+};
 
 interface UmbSectionInfo {
 	alias: string;
@@ -153,6 +160,24 @@ export function createNavigationTools(host: UmbControllerHost): Array<UmbWebMcpT
 			description:
 				'Returns where the backoffice currently is: the URL path, the open section and, when a workspace is open, its entity type, action (edit or create) and key.',
 			annotations: { readOnlyHint: true },
+			outputSchema: {
+				type: 'object',
+				properties: {
+					path: { type: 'string' },
+					section: { type: ['string', 'null'], description: 'The pathname of the open section.' },
+					workspace: {
+						type: ['object', 'null'],
+						description: 'Null when no workspace is open.',
+						properties: {
+							entityType: { type: 'string' },
+							action: { type: 'string', description: 'edit or create.' },
+							unique: { type: ['string', 'null'] },
+						},
+						required: ['entityType', 'action', 'unique'],
+					},
+				},
+				required: ['path', 'section', 'workspace'],
+			},
 			async execute() {
 				const path = location.pathname;
 				const [, section, entityType, action, unique] = path.match(BACKOFFICE_PATH_PATTERN) ?? [];
@@ -173,6 +198,7 @@ export function createNavigationTools(host: UmbControllerHost): Array<UmbWebMcpT
 				properties: { path: { type: 'string', description: 'An absolute backoffice path starting with /umbraco/.' } },
 				required: ['path'],
 			},
+			outputSchema: OPEN_PATH_SCHEMA,
 			async execute({ path }: { path: string }, call?: UmbWebMcpToolCall) {
 				if (!path?.startsWith('/umbraco/')) throw new Error('Path must start with /umbraco/.');
 				return openPath(path, call?.signal);
@@ -184,6 +210,7 @@ export function createNavigationTools(host: UmbControllerHost): Array<UmbWebMcpT
 			description:
 				'Lists the backoffice sections the current user can access, including those added by packages such as Forms.',
 			annotations: { readOnlyHint: true },
+			outputSchema: { type: 'array', items: SECTION_SCHEMA },
 			async execute() {
 				return getAllowedSections();
 			},
@@ -199,6 +226,26 @@ export function createNavigationTools(host: UmbControllerHost): Array<UmbWebMcpT
 				properties: {
 					section: { type: 'string', description: 'Section alias or pathname. Defaults to the current section.' },
 				},
+			},
+			outputSchema: {
+				type: 'object',
+				properties: {
+					section: SECTION_SCHEMA,
+					items: {
+						type: 'array',
+						items: {
+							type: 'object',
+							properties: {
+								alias: { type: 'string' },
+								label: { type: 'string' },
+								entityType: { type: ['string', 'null'] },
+								treeAlias: { type: ['string', 'null'], description: 'Null for items that are not trees.' },
+							},
+							required: ['alias', 'label', 'entityType'],
+						},
+					},
+				},
+				required: ['section', 'items'],
 			},
 			async execute({ section }: { section?: string }) {
 				const target = section ?? getCurrentSectionPathname();
@@ -229,6 +276,37 @@ export function createNavigationTools(host: UmbControllerHost): Array<UmbWebMcpT
 					take: { type: 'number', default: 50 },
 				},
 				required: ['treeAlias'],
+			},
+			outputSchema: {
+				type: 'object',
+				properties: {
+					root: {
+						type: ['object', 'null'],
+						description: 'Only without a parent: the tree root entity. Null when the tree has none.',
+						properties: {
+							entityType: { type: 'string' },
+							unique: { type: ['string', 'null'] },
+							name: { type: 'string' },
+						},
+						required: ['entityType', 'unique', 'name'],
+					},
+					total: { type: 'number' },
+					items: {
+						type: 'array',
+						items: {
+							type: 'object',
+							properties: {
+								unique: { type: ['string', 'null'] },
+								entityType: { type: 'string' },
+								name: { type: 'string' },
+								hasChildren: { type: 'boolean' },
+								isFolder: { type: 'boolean' },
+							},
+							required: ['unique', 'entityType', 'name'],
+						},
+					},
+				},
+				required: ['total', 'items'],
 			},
 			async execute({
 				treeAlias,
@@ -273,7 +351,7 @@ export function createNavigationTools(host: UmbControllerHost): Array<UmbWebMcpT
 			name: 'umbraco_search_entities',
 			title: 'Search the backoffice',
 			description:
-				'Finds documents, media, members, data types and other entities by name, with the same searches as the backoffice search, so the agent need not walk trees to find something. Returns each match with its entity type, key and path: open it with umbraco_navigate, or run its actions with umbraco_run_entity_action.',
+				'Finds documents, media, members, data types and other entities by name, with the same searches as the backoffice search, so the agent need not walk trees to find something. Returns each match with its entity type, key and path: open it with umbraco_navigate, or run its actions with umbraco_run_entity_action. The search index builds in the background after the site starts or is upgraded, so until then a search can miss things that exist: if it finds nothing you expect, walk the tree with umbraco_get_tree_items.',
 			annotations: { readOnlyHint: true, untrustedContentHint: true },
 			inputSchema: {
 				type: 'object',
@@ -283,6 +361,36 @@ export function createNavigationTools(host: UmbControllerHost): Array<UmbWebMcpT
 					take: { type: 'number', default: 10, description: 'The most matches to return from each provider.' },
 				},
 				required: ['query'],
+			},
+			outputSchema: {
+				type: 'object',
+				properties: {
+					matches: {
+						type: 'array',
+						items: {
+							type: 'object',
+							properties: {
+								provider: { type: 'string', description: 'The label of the search that found it.' },
+								entityType: { type: 'string' },
+								unique: { type: 'string' },
+								name: { type: 'string' },
+								isTrashed: { type: 'boolean', description: 'Only when the search says.' },
+								path: { type: ['string', 'null'], description: 'Null when the match has no workspace.' },
+							},
+							required: ['provider', 'entityType', 'path'],
+						},
+					},
+					errors: {
+						type: 'array',
+						description: 'Only when a search failed.',
+						items: {
+							type: 'object',
+							properties: { provider: { type: 'string' }, error: { type: 'string' } },
+							required: ['provider', 'error'],
+						},
+					},
+				},
+				required: ['matches'],
 			},
 			async execute({ query, entityType, take = 10 }: { query: string; entityType?: string; take?: number }) {
 				if (!query?.trim()) throw new Error('Pass some text to search for.');
@@ -336,6 +444,7 @@ export function createNavigationTools(host: UmbControllerHost): Array<UmbWebMcpT
 				},
 				required: ['entityType'],
 			},
+			outputSchema: OPEN_PATH_SCHEMA,
 			async execute(
 				{ entityType, unique, section }: { entityType: string; unique?: string; section?: string },
 				call?: UmbWebMcpToolCall,

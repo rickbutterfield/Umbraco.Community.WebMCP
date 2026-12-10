@@ -4,12 +4,20 @@ Guidance for Claude Code when working in this repository.
 
 **Repository**: https://github.com/rickbutterfield/Umbraco.Community.WebMCP
 
-Umbraco.Community.WebMCP is a development-only package for the Umbraco 17 and 18 backoffice. It registers tools on WebMCP
+Umbraco.Community.WebMCP is a development-only package for the Umbraco backoffice. It registers tools on WebMCP
 (`document.modelContext`), so agents can navigate and arrange backoffice state: sections, trees, workspaces, entity
 actions, create options and modals. Most tools read the backoffice extension
 registry, so they work for packages such as Umbraco Forms without package-specific code.
 
 The layout follows the Umbraco DXP product repositories (Forms, Workflow, Engage and others).
+
+## Version lines
+
+One branch per Umbraco major, and the package's major version matches it: `main` is Umbraco 19 (package 19.x),
+`v18/dev` is 18 and `v17/dev` is 17. Each line pins `Umbraco.Cms.Infrastructure` to its own major and builds and
+tests against it, so there are no checks for other majors in the code. Name work branches `vN/<type>/<slug>` for
+an older line, and port a fix that applies to more than one line deliberately (`change-backport`). Each line's
+`version.json` carries its own version; a release tag names the full version (`release-18.0.1`).
 
 ## Documentation
 
@@ -19,6 +27,7 @@ Use the terms in `docs/vocabulary.md`. In particular, "Copilot bridge" is the Um
 | File | Kind | Keep it in step when |
 |---|---|---|
 | `README.md` | Overview: what it is, enabling, running, links | Setup or settings change |
+| `CHANGELOG.md` | Changes per release, in [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) format | A change a package user would notice is merged: add it under `[Unreleased]` |
 | `docs/tools.md` | Reference: every tool and how to call it | A tool is added, removed or changes behaviour |
 | `docs/extending.md` | Reference: toolset extensions for package authors | The toolset types or their contract change |
 | `docs/vocabulary.md` | Reference: terms | A new concept gets a name |
@@ -33,7 +42,7 @@ carry a "Last checked" date. Recheck and update it when you touch the page.
 External references to check before changing how tools are designed or called:
 
 - [GoogleChromeLabs/webmcp-tools](https://github.com/GoogleChromeLabs/webmcp-tools): Google's WebMCP demos, tool
-  design guidance and the polyfill (vendored at `benchmarks/tests/webmcp/webmcp-polyfill.js`, pinned to `04732fb`).
+  design guidance and the polyfill (vendored at `benchmarks/tests/webmcp/webmcp-polyfill.js`, `@w3c/webmcp-polyfill` 0.2.0, pinned to `65c1ddc`).
 - [Why WebMCP matters](https://blog.yoav.ws/posts/why_webmcp_matters/) (Yoav Weiss, 12-10-2026): co-browsing, the
   nekuda.ai and Shopify results, output schemas still to come, and open questions such as Permissions Policy for
   iframes and evaluating real agents rather than bare models.
@@ -65,11 +74,14 @@ dotnet run --project examples/Umbraco.Community.WebMCP.TestSite --launch-profile
 ```
 
 `wwwroot` is gitignored, so build the client before `dotnet build`, `dotnet run` or `dotnet pack`, or the site serves
-no backoffice assets. CI (`.github/workflows/build.yml`) installs, lints, tests and builds the client, then builds and packs. Its `e2e` job starts the test site and runs
-the `surfaces` and `webmcp-polyfill` Playwright projects from `benchmarks/`.
+no backoffice assets. CI (`.github/workflows/build.yml`) installs, lints, tests and builds the client, then builds and
+packs. Its `e2e` job starts the line's test site on a fresh database and runs the `surfaces` and `webmcp-polyfill`
+Playwright projects from `benchmarks/`.
 
-To release, set the version in `version.json`, then push a tag named `release-<version>` (for example
-`release-1.0.0-alpha`). `.github/workflows/release.yml` runs the build and pushes both packages
+To release, set the version in `version.json` and rename `CHANGELOG.md`'s `[Unreleased]` section to
+`[<version>] - YYYY-MM-DD` (Keep a Changelog uses ISO dates), with a new empty `[Unreleased]` above it and the
+compare links at the bottom updated. Then push a tag named `release-<version>` (for example
+`release-19.0.0-alpha.1`). `.github/workflows/release.yml` runs the build and pushes both packages
 (`Umbraco.Community.WebMCP` and `Umbraco.Community.WebMCP.StaticAssets`) to NuGet with trusted publishing: the
 nuget.org policy names this repo and `release.yml`, and the `NUGET_USER` secret holds the nuget.org username. NuGet
 rejects a version it already has, so bump `version.json` before releasing again.

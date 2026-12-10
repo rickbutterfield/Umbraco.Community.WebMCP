@@ -1,6 +1,7 @@
 # Adding tools from a package
 
-*Last checked: 08-10-2026, against WebMCP (W3C Community Group draft of 02-10-2026). The annotation names come from
+*Last checked: 09-12-2026, against WebMCP (W3C Community Group draft of 02-10-2026) and Chrome's
+[WebMCP updates](https://developer.chrome.com/docs/ai/webmcp/updates) (26-11-2026). The annotation names come from
 the draft and may change.*
 
 Packages add tools by registering toolset extensions. If this package isn't installed, nothing reads those manifests,
@@ -45,10 +46,41 @@ export class MyOrderWebMcpToolset extends UmbControllerBase {
 export { MyOrderWebMcpToolset as api };
 ```
 
-Each tool has a `name`, a `description` written for an agent, an optional JSON Schema `inputSchema`, optional
-`annotations` and an `execute(input, call)` that returns a JSON-serialisable result. `call.signal` aborts when the
+Each tool has a `name`, a `description` written for an agent, an optional JSON Schema `inputSchema`, an optional
+JSON Schema `outputSchema` for its result, optional `annotations` and an `execute(input, call)` that returns a
+JSON-serialisable result. Return the value itself, not a JSON string: WebMCP serialises it. `call.signal` aborts when the
 caller cancels; see the guidelines.
 `src/Umbraco.Community.WebMCP.StaticAssets/src/workspace/document.workspace-toolset.ts` is a complete example.
+
+## Example: the Forms designer
+
+The test site ships a toolset for the Umbraco Forms designer, as Forms itself could
+(`examples/Umbraco.Community.WebMCP.TestSite/wwwroot/App_Plugins/WebMcpFormsExample`). It is plain JavaScript, depends
+on neither this package nor Forms' code, and works on the form workspace context it is given. The designer edits a
+question, condition or workflow in a dialog whose Submit button only copies its value back to the form workspace,
+after asking the server to validate the settings; so these tools write to the form workspace directly and call the
+same validation, and nothing opens a dialog. Like the designer, they only stage changes, so none is consequential: the
+agent saves with `umbraco_run_workspace_action`. Written against Umbraco Forms 19.0.0: its requests send the
+backoffice's credentials, since Umbraco 19 signs in with a cookie and has no access token.
+
+| Tool | What it does | Hints |
+|------|--------------|-------|
+| `umbraco_forms_get_form_design` | Pages, groups, containers and questions, with any switched-on conditions | R, U |
+| `umbraco_forms_list_field_types` | Field types, whether they take options, and their setting aliases | R |
+| `umbraco_forms_set_form_name` / `umbraco_forms_set_caption` | Name the form; caption a page or group | none |
+| `umbraco_forms_add_page` / `umbraco_forms_add_group` | Add a page (with a group and questions) or a group | none |
+| `umbraco_forms_add_field` / `umbraco_forms_add_fields` | Add one or several questions | none |
+| `umbraco_forms_get_field_settings` | A question's settings, plus the settings, regex patterns and options its field type offers | R, U |
+| `umbraco_forms_set_field_settings` | Change mandatory, messages, regex, options or field type settings, after Forms validates them | U |
+| `umbraco_forms_set_condition` | Show or hide a question, group or workflow, or a page's buttons, by rules on other answers | none |
+| `umbraco_forms_list_workflow_types` | Workflow types, with their settings and whether they are configured | R |
+| `umbraco_forms_list_workflows` | The form's workflows by stage (onSubmit, onApprove, onReject) | R, U |
+| `umbraco_forms_add_workflow` | Add a workflow to a stage with its settings, after Forms validates them | U |
+| `umbraco_forms_set_workflow` / `umbraco_forms_remove_workflow` | Change a workflow's name, settings, stage or active flag; remove it | U / none |
+
+Questions are found by id, alias or caption, and workflows by id or name. Setting values are stored as Forms stores
+them: strings, with `True`/`False` for toggles and commas between list values. A page's condition is Forms' button
+condition: it shows or hides the page's buttons, not the page.
 
 ## Guidelines
 
@@ -76,12 +108,16 @@ caller cancels; see the guidelines.
   property values, a modal's value) may contain text written to manipulate an agent. That includes tools that change
   data and return the result, such as a save that returns the saved values. Output made only of aliases, keys, flags
   and manifest labels doesn't need it.
+- **Describe a fixed result shape with `outputSchema`.** Harnesses may check results against it, so a wrong schema is
+  worse than none: mark `required` only for keys that are always there, allow `null` where it can occur, and leave out
+  the schema when the shape depends on the input. Describe the successful result only; this package adds the
+  `{ "error": "..." }` alternative for a failed call. Keep it short, because clients may repeat it in every prompt.
 - **Honour `call.signal`.** If your tool waits for a modal, a request or conditions to settle, stop waiting and reject
   with `signal.reason` when the signal aborts. This package's `runWithoutBlocking` and `waitForQuiet`
   (`src/Umbraco.Community.WebMCP.StaticAssets/src/utils.ts`) show the pattern, including clearing timers. They aren't exported,
   because packages shouldn't depend on this one. Cancelling ends the wait; it can't undo an action that has started.
-- **Keep a shared name's schema stable.** When the newest registration of a name has a different description or
-  input schema, the name is registered with WebMCP again so agents see the change, and the old schema is restored when
+- **Keep a shared name's schema stable.** When the newest registration of a name has a different description,
+  schema or annotations, the name is registered with WebMCP again so agents see the change, and the old schema is restored when
   that registration goes. Each change refreshes the agent's tool list, so don't build descriptions from data that
   changes on every registration.
 

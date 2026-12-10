@@ -1,6 +1,7 @@
 # Benchmarks: with and without WebMCP
 
-Two measurements, both against the test site (`examples/Umbraco.Community.WebMCP.TestSite`, Umbraco CMS and Forms 18.2.1):
+Two measurements, both against the test site (`examples/Umbraco.Community.WebMCP.TestSite`, Umbraco CMS and Forms 18.2.1 when
+the results in `RESULTS.md` were taken; the test site now runs 19.0.0):
 
 - **Scripted** (`tests/scripted/`): five tests adapted from the CMS acceptance tests
   (`tests/Umbraco.Tests.AcceptanceTest/tests/DefaultConfig/Content/Content.spec.ts`) and three modelled on Umbraco
@@ -15,8 +16,8 @@ Two measurements, both against the test site (`examples/Umbraco.Community.WebMCP
   The tests call the tools through `document.modelContext` (`tests/webmcp-tools.ts`). The comparison: pass rate over
   repeated runs (flakiness) and Act time.
 
-- **Agent** (`agent/`): an agent (Claude Code, headless) is given each case in `agent/cases.json` in plain words: four
-  content tasks (create, publish, rename, trash a page) and four Forms tasks (build a form, add a page to a form,
+- **Agent** (`agent/`): an agent (Claude Code, headless) is given each case in `agent/cases.json` in plain words: five
+  content tasks (create, publish, rename, trash a page, sort a page's children) and four Forms tasks (build a form, add a page to a form,
   delete a form, move a form into a folder). Every variant drives Google Chrome, and none may run scripts in the page:
 
   | Variant | WebMCP | Browser tools |
@@ -46,7 +47,7 @@ results for whether agents do better with WebMCP.
 2. Copy `.env.example` to `.env` and fill in the backoffice login. `.env` is git-ignored.
 3. `npm install`, then `npx playwright install chromium`. Google Chrome 149 or later must be installed too.
 
-The CMS test helpers are pinned to the test site's CMS version (`@umbraco-cms/acceptance-test-helpers` 18.2.1).
+The CMS test helpers are pinned to the test site's CMS version (`@umbraco-cms/acceptance-test-helpers` 19.0.0).
 
 ## Running
 
@@ -59,9 +60,16 @@ npx playwright test --project=webmcp --project=webmcp-polyfill   # the WebMCP en
 ```
 
 `webmcp-polyfill` runs the WebMCP tests in Playwright's bundled Chromium with Google's WebMCP polyfill
-(`tests/webmcp/webmcp-polyfill.js`) instead of Chrome's own WebMCP. CI (the `e2e` job in `.github/workflows/build.yml`)
-runs `surfaces` and `webmcp-polyfill` on every pull request; `webmcp` needs Google Chrome with WebMCP, so run it
-locally.
+(`tests/webmcp/webmcp-polyfill.js`) instead of Chrome's own WebMCP. `webmcp-canary` runs them in Chrome Canary, to
+catch WebMCP changes before they reach Stable; add `--project=webmcp-canary` when Canary is installed. Chrome Canary
+161 is the first to pass `outputSchema` through, so results are checked against it there and in the polyfill, not in
+Chrome Stable 158. CI (the `e2e` job in `.github/workflows/build.yml`) runs `surfaces` and
+`webmcp-polyfill` on every pull request; `webmcp` and `webmcp-canary` need Google Chrome with WebMCP, so run them locally.
+
+`tests/webmcp/blocks.spec.ts` does one block-editing job (Block List and Block Grid) twice: with the document tools
+alone, rewriting each property's stored value, and with the block tools. Each run adds a `job` annotation with its
+calls and the characters of input an agent would write. On 20-10-2026: 5 calls and 1,794 characters, plus two keys no
+WebMCP tool returns, against 8 calls and 653 characters with the block tools.
 
 Agent settings: `BENCH_MODEL` (default `sonnet`) and `BENCH_MAX_USD`, the budget per run (default 1). The agent
 runs outside the repo with only the one MCP server and no built-in tools, but your user-level `CLAUDE.md` still

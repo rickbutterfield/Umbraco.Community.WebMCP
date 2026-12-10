@@ -7,7 +7,7 @@ import type { UmbEntryPointOnInit, UmbEntryPointOnUnload } from '@umbraco-cms/ba
 let detach: (() => void) | undefined;
 const abortController = new AbortController();
 
-export const onInit: UmbEntryPointOnInit = () => {
+export const onInit: UmbEntryPointOnInit = (_host, extensionRegistry) => {
 	// WebMCP gets only the first sentence of each description, so give agents a way to read the rest
 	registerTools(
 		[
@@ -21,6 +21,7 @@ export const onInit: UmbEntryPointOnInit = () => {
 					properties: { name: { type: 'string', description: 'The tool name, such as umbraco_open_document.' } },
 					required: ['name'],
 				},
+				outputSchema: { type: 'string' },
 				annotations: { readOnlyHint: true },
 				async execute({ name }: { name: string }) {
 					return umbWebMcpToolHub.describe(String(name).replace(/^webmcp_/, '')).description;
@@ -34,7 +35,11 @@ export const onInit: UmbEntryPointOnInit = () => {
 			'[WebMCP] document.modelContext is not available, so the tools are not registered with WebMCP. Enable chrome://flags/#enable-webmcp-testing for WebMCP.',
 		);
 	}
-	detach = umbWebMcpToolHub.attachModelContext();
+	// Umbraco:Community:WebMCP:DebuggingAnnotation, which the server puts on this entry point's manifest
+	const manifest = extensionRegistry.getByAlias('Umbraco.Community.WebMCP.ModelContext') as
+		| { meta?: { debuggingAnnotation?: boolean } }
+		| undefined;
+	detach = umbWebMcpToolHub.attachModelContext({ debugging: manifest?.meta?.debuggingAnnotation ?? true });
 };
 
 export const onUnload: UmbEntryPointOnUnload = () => {

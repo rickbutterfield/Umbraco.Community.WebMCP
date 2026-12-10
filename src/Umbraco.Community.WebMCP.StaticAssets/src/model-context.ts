@@ -20,6 +20,11 @@ export interface UmbWebMcpTool<TInput = any> {
 	title?: string;
 	description: string;
 	inputSchema?: object;
+	/**
+	 * A JSON Schema for what `execute` resolves with, when it succeeds. WebMCP gets it with an alternative for the
+	 * `{ error }` object a failed call returns, so tool authors describe only the success case.
+	 */
+	outputSchema?: object;
 	annotations?: UmbWebMcpToolAnnotations;
 	execute(input: TInput, call?: UmbWebMcpToolCall): Promise<unknown>;
 }
@@ -27,19 +32,35 @@ export interface UmbWebMcpTool<TInput = any> {
 interface ModelContext {
 	registerTool(
 		tool: Omit<UmbWebMcpTool, 'execute'> & {
-			execute(input: object, client?: { signal?: AbortSignal }): Promise<string>;
+			execute(input: object, client?: { signal?: AbortSignal }): Promise<unknown>;
 		},
 		options?: { signal?: AbortSignal },
 	): Promise<void> | void;
-	// Early Chrome previews exposed this instead of honouring the abort signal.
-	unregisterTool?(name: string): void;
+	// Chrome 160 and later: tells agents to wait for tools that are still being registered.
+	waitForToolsUntil?(promise: Promise<unknown>): void;
 }
 
 /**
- * The spec places the API on `document`; early Chrome previews and polyfills put it on `navigator`.
+ * WebMCP, where the browser supports it: Chrome's own or a polyfill's.
  */
 export function getModelContext(): ModelContext | undefined {
-	return (document as any).modelContext ?? (navigator as any).modelContext;
+	return (document as any).modelContext;
+}
+
+/**
+ * What a call that failed returns over WebMCP, so the agent sees why.
+ */
+const ERROR_OUTPUT_SCHEMA = {
+	type: 'object',
+	properties: { error: { type: 'string' } },
+	required: ['error'],
+};
+
+/**
+ * The output schema WebMCP gets: the tool's own, or the error a failed call returns.
+ */
+function modelContextOutputSchema(tool: UmbWebMcpTool) {
+	return tool.outputSchema ? { anyOf: [tool.outputSchema, ERROR_OUTPUT_SCHEMA] } : undefined;
 }
 
 /**
@@ -122,7 +143,12 @@ function modelContextDescription(tool: UmbWebMcpTool) {
  * What an agent sees of a tool and so what decides whether WebMCP needs the tool registered again.
  */
 function schemaOf(tool: UmbWebMcpTool) {
-	return stableStringify({ description: modelContextDescription(tool), inputSchema: tool.inputSchema ?? null });
+	return stableStringify({
+		description: modelContextDescription(tool),
+		inputSchema: tool.inputSchema ?? null,
+		outputSchema: tool.outputSchema ?? null,
+		annotations: tool.annotations ?? null,
+	});
 }
 
 /**
@@ -138,6 +164,9 @@ class UmbWebMcpToolHub {
 	#listeners = new Set<() => void>();
 	#generation = 0;
 	#modelContextAttached = false;
+	#debugging = true;
+	#holding = false;
+	#pendingModelContextRegistrations = new Set<Promise<unknown>>();
 
 	/** Increases with every registration, so a caller can tell which registrations came after a point in time. */
 	get generation() {
@@ -179,9 +208,9 @@ class UmbWebMcpToolHub {
 	}
 
 	/**
-	 * Resolves with true once tools with `scope` have been registered after `sinceGeneration` and registrations have
-	 * then been quiet for `quietMs`, or as soon as `alreadyDone` (checked every 100 ms) returns true, or with false
-	 * after `maxMs`. Rejects with the signal's reason when `signal` aborts.
+	 * Resolves with true once tools with `scope` have been registered after `sinceGeneration`, or `alreadyDone`
+	 * (checked every 100 ms) returns true, and registrations have then been quiet for `quietMs`; or with false after
+	 * `maxMs`. Rejects with the signal's reason when `signal` aborts.
 	 *
 	 * `alreadyDone` covers navigating within an open workspace: the backoffice reuses the workspace for another entity
 	 * of the same type, so no new tools are registered.
@@ -229,9 +258,9 @@ class UmbWebMcpToolHub {
 				if (signal?.aborted) onAbort();
 			});
 			if (outcome === 'timeout') return false;
-			if (outcome === 'done') return true;
 		}
-		// A workspace registers its own tools, then its toolsets', so wait until they've all arrived
+		// A workspace registers its own tools, then its toolsets', so wait until they've all arrived. A reused workspace
+		// can swap toolsets too, when their conditions depend on the entity (such as the block tools on its type)
 		await waitForQuiet((onChange) => this.onChange(onChange), quietMs, maxMs, signal);
 		return true;
 	}
@@ -241,13 +270,14 @@ class UmbWebMcpToolHub {
 	}
 
 	/**
-	 * The full description of the registration handling `name`: title, description, input schema and annotations.
+	 * The full description of the registration handling `name`: title, description, input and output schemas and
+	 * annotations.
 	 */
 	describe(name: string) {
 		const stack = this.#stacks.get(name);
 		if (!stack?.length) throw new Error(`No WebMCP tool named "${name}" is registered right now.`);
-		const { title, description, inputSchema, annotations } = stack[stack.length - 1].tool;
-		return { name, title, description, inputSchema, annotations };
+		const { title, description, inputSchema, outputSchema, annotations } = stack[stack.length - 1].tool;
+		return { name, title, description, inputSchema, outputSchema, annotations };
 	}
 
 	async call(name: string, input?: object, call: UmbWebMcpToolCall = {}) {
@@ -276,17 +306,66 @@ class UmbWebMcpToolHub {
 
 	#notify() {
 		for (const listener of [...this.#listeners]) listener();
+		// Registrations come in bursts, so hold agents from the first one until the burst ends
+		if (!this.#holding) this.#holdAgentsUntil(() => this.#waitForQuietRegistrations());
+	}
+
+	/**
+	 * Tells agents to wait before they read the tool list, until the promise `settled` returns resolves and WebMCP has taken every
+	 * registration that is pending by then (`document.modelContext.waitForToolsUntil`, Chrome 160 and later). Chrome
+	 * stops waiting after 10 seconds.
+	 */
+	#holdAgentsUntil(settled: () => Promise<unknown>) {
+		if (!this.#modelContextAttached) return;
+		const modelContext = getModelContext();
+		if (!modelContext?.waitForToolsUntil) return;
+		this.#holding = true;
+		const ready = settled()
+			.catch(() => undefined)
+			.then(() => Promise.allSettled([...this.#pendingModelContextRegistrations]))
+			.finally(() => (this.#holding = false));
+		try {
+			modelContext.waitForToolsUntil(ready);
+		} catch (error) {
+			console.warn('[WebMCP] Could not ask agents to wait for the tools.', error);
+		}
+	}
+
+	/**
+	 * Holds agents after the backoffice navigates, because the tools change with the section and the open workspace.
+	 * For a workspace, waits until it has loaded and registered its tools, as `openPath` does.
+	 */
+	#holdAgentsAfterNavigation() {
+		const since = this.generation;
+		const path = location.pathname;
+		this.#holdAgentsUntil(() =>
+			WORKSPACE_PATH.test(path) ? waitForWorkspaceAt(path, since) : this.#waitForQuietRegistrations(),
+		);
+	}
+
+	#waitForQuietRegistrations() {
+		return waitForQuiet((onChange) => this.onChange(onChange), 250, 5000);
 	}
 
 	/**
 	 * Starts registering every tool, now and later, with WebMCP (`document.modelContext`), when the browser supports it.
 	 * The WebMCP surface calls this only when it is enabled; until then, tools are only reachable through the other
 	 * surfaces. Returns a function that unregisters them all again.
+	 *
+	 * `debugging` is the default for WebMCP's debugging annotation, which tells general-purpose agents to leave a tool
+	 * out. A tool's own annotations override it.
 	 */
-	attachModelContext() {
+	attachModelContext({ debugging = true }: { debugging?: boolean } = {}) {
 		this.#modelContextAttached = true;
+		this.#debugging = debugging;
 		for (const stack of this.#stacks.values()) this.#syncWithModelContext(stack[stack.length - 1].tool);
+		this.#holdAgentsAfterNavigation();
+		const navigation = new AbortController();
+		const onNavigate = () => this.#holdAgentsAfterNavigation();
+		window.addEventListener('changestate', onNavigate, { signal: navigation.signal });
+		window.addEventListener('popstate', onNavigate, { signal: navigation.signal });
 		return () => {
+			navigation.abort();
 			this.#modelContextAttached = false;
 			for (const name of [...this.#modelContextRegistrations.keys()]) this.#unregisterFromModelContext(name);
 		};
@@ -294,7 +373,7 @@ class UmbWebMcpToolHub {
 
 	/**
 	 * Makes WebMCP describe `tool` (the registration now handling its name): registers it if the name is new, and
-	 * registers it again if WebMCP holds a different description or input schema for the name.
+	 * registers it again if WebMCP holds a different description, schema or annotations for the name.
 	 */
 	#syncWithModelContext(tool: UmbWebMcpTool) {
 		if (!this.#modelContextAttached) return;
@@ -311,27 +390,37 @@ class UmbWebMcpToolHub {
 
 		const controller = new AbortController();
 		this.#modelContextRegistrations.set(tool.name, { controller, schema });
+		let registered: Promise<unknown> | undefined;
 		try {
-			await modelContext.registerTool(
+			registered = Promise.resolve(
+				modelContext.registerTool(
 				{
 					name: tool.name,
 					title: tool.title,
 					description: modelContextDescription(tool),
 					inputSchema: tool.inputSchema,
-					annotations: { debugging: true, ...tool.annotations },
+					outputSchema: modelContextOutputSchema(tool),
+					annotations: { debugging: this.#debugging, ...tool.annotations },
+					// WebMCP serialises what this returns as JSON, so return the value itself, as outputSchema describes it
 					execute: async (input, client) => {
 						try {
-							return JSON.stringify(await this.call(tool.name, input, { signal: client?.signal }));
+							return await this.call(tool.name, input, { signal: client?.signal });
 						} catch (error) {
 							// WebMCP reports a thrown error as a generic UnknownError, so the agent would never see why
-							return JSON.stringify({ error: error instanceof Error ? error.message : String(error) });
+							return { error: error instanceof Error ? error.message : String(error) };
 						}
 					},
 				},
 				{ signal: controller.signal },
+				),
 			);
+			// Agents held by waitForToolsUntil wait for this, so they see the tool
+			this.#pendingModelContextRegistrations.add(registered);
+			await registered;
 		} catch (error) {
 			console.warn(`[WebMCP] Could not register tool "${tool.name}".`, error);
+		} finally {
+			if (registered) this.#pendingModelContextRegistrations.delete(registered);
 		}
 	}
 
@@ -340,11 +429,6 @@ class UmbWebMcpToolHub {
 		if (!registration) return;
 		this.#modelContextRegistrations.delete(name);
 		registration.controller.abort();
-		try {
-			getModelContext()?.unregisterTool?.(name);
-		} catch {
-			// Already removed by the abort signal.
-		}
 	}
 }
 
@@ -400,15 +484,23 @@ async function isOpenAndReady(unique: string) {
  * tools, then returns their names and the workspace info, with its footer actions, so an agent knows what it can call
  * next without listing every tool again.
  */
+/**
+ * Waits until the workspace at `pathname` has loaded and registered its tools after `since` (a hub generation), or
+ * already shows the entity. Resolves with false after 10 seconds.
+ */
+function waitForWorkspaceAt(pathname: string, since: number, signal?: AbortSignal) {
+	const unique = pathname.match(EDIT_WORKSPACE_PATH)?.[1];
+	return umbWebMcpToolHub.waitForScope('workspace', since, {
+		signal,
+		alreadyDone: unique ? () => isOpenAndReady(unique) : undefined,
+	});
+}
+
 export async function openPath(path: string, signal?: AbortSignal) {
 	const since = umbWebMcpToolHub.generation;
 	const result = navigate(path);
 	if (!WORKSPACE_PATH.test(result.navigatedTo)) return result;
-	const unique = result.navigatedTo.match(EDIT_WORKSPACE_PATH)?.[1];
-	const workspaceReady = await umbWebMcpToolHub.waitForScope('workspace', since, {
-		signal,
-		alreadyDone: unique ? () => isOpenAndReady(unique) : undefined,
-	});
+	const workspaceReady = await waitForWorkspaceAt(result.navigatedTo, since, signal);
 	const workspaceTools = umbWebMcpToolHub.namesInScope('workspace');
 	// The workspace's footer actions come with it, so an agent can save without asking what the buttons are
 	const workspace = workspaceTools.includes('umbraco_get_workspace_info')

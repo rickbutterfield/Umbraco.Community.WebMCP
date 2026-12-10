@@ -30,7 +30,12 @@ internal sealed class WebMcpPackageManifestReader : IPackageManifestReader
         List<object> surfaces = [];
         if (options.ModelContext ?? defaultEnabled)
         {
-            surfaces.Add(EntryPoint("ModelContext", "WebMCP Model Context Entry Point", "umbraco-community-webmcp-model-context.js"));
+            surfaces.Add(EntryPoint(
+                "ModelContext",
+                "WebMCP Model Context Entry Point",
+                "umbraco-community-webmcp-model-context.js",
+                // Read by the surface's entry point from the extension registry
+                new { debuggingAnnotation = options.DebuggingAnnotation }));
         }
 
         if (surfaces.Count == 0)
@@ -53,11 +58,12 @@ internal sealed class WebMcpPackageManifestReader : IPackageManifestReader
         return Task.FromResult<IEnumerable<PackageManifest>>([manifest]);
     }
 
-    private static object EntryPoint(string aliasSuffix, string name, string fileName) => new
+    private static object EntryPoint(string aliasSuffix, string name, string fileName, object? meta = null) => new
     {
         type = "backofficeEntryPoint",
         alias = $"{Constants.PackageId}.{aliasSuffix}",
         name,
         js = $"/App_Plugins/{Constants.PackageId}/{fileName}",
+        meta,
     };
 }

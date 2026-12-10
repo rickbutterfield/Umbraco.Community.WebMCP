@@ -1,6 +1,6 @@
 # Why WebMCP, beyond testing
 
-*Last checked: 08-10-2026. The WebMCP maturity facts and the Umbraco.AI details change quickly; recheck them before relying on this page.*
+*Last checked: 09-12-2026. The WebMCP maturity facts and the Umbraco.AI details change quickly; recheck them before relying on this page.*
 
 WebMCP lets an agent work inside the page someone already has open: as that person, on what they're looking at, with
 every change visible before it's saved. [Umbraco MCP, WebMCP and Playwright](testing-layers.md) covers testing; this
@@ -74,8 +74,13 @@ already ships in the backoffice, so this tool layer is useful now, whether or no
 - **Maturity.**
   - WebMCP is a W3C Community Group draft, not a standard.
   - Chrome is the only browser that implements it, through an origin trial.
-  - The API moved from `navigator` to `document` in 2026.
+  - The API is still changing in breaking ways. In 2026 it moved from `navigator` to `document` (removed in Chrome
+    152), lost `unregisterTool` (Chrome 148), and changed what `getTools()` returns (Chrome 160, Stable on
+    05-01-2027). See Chrome's [WebMCP updates](https://developer.chrome.com/docs/ai/webmcp/updates).
   - As of October 2026, no mainstream agent calls WebMCP tools, apart from Google's plans for Gemini in Chrome.
+  - This package marks its tools with WebMCP's `debugging` annotation by default, which general-purpose agents may use
+    to leave them out. The editor-assistant use case needs `Umbraco:Community:WebMCP:DebuggingAnnotation` set to
+    `false`.
 
   Anything said publicly about "agent-ready" Umbraco should stay within that, and comparisons with other platforms
   need marketing and legal review first.

@@ -1,4 +1,5 @@
 import { openPath, umbWebMcpToolHub, type UmbWebMcpTool, type UmbWebMcpToolCall } from '../model-context.ts';
+import { OPEN_PATH_SCHEMA, SAVE_DOCUMENT_SCHEMA } from '../output-schemas.ts';
 import type { UmbControllerHost } from '@umbraco-cms/backoffice/controller-api';
 import {
 	UMB_CREATE_DOCUMENT_WORKSPACE_PATH_PATTERN,
@@ -40,6 +41,18 @@ export function createDocumentTools(host: UmbControllerHost): Array<UmbWebMcpToo
 					},
 				},
 			},
+			outputSchema: {
+				type: 'array',
+				items: {
+					type: 'object',
+					properties: {
+						key: { type: 'string' },
+						name: { type: 'string' },
+						description: { type: ['string', 'null'] },
+					},
+					required: ['key', 'name', 'description'],
+				},
+			},
 			async execute({ parentDocumentKey }: { parentDocumentKey?: string }) {
 				const parentDocumentType = parentDocumentKey ? await getDocumentTypeOf(parentDocumentKey) : null;
 				const { data, error } = await documentTypeStructureRepository.requestAllowedChildrenOf(
@@ -69,6 +82,7 @@ export function createDocumentTools(host: UmbControllerHost): Array<UmbWebMcpToo
 				},
 				required: ['documentTypeKey'],
 			},
+			outputSchema: OPEN_PATH_SCHEMA,
 			async execute(
 				{ documentTypeKey, parentDocumentKey }: { documentTypeKey: string; parentDocumentKey?: string },
 				call?: UmbWebMcpToolCall,
@@ -87,7 +101,7 @@ export function createDocumentTools(host: UmbControllerHost): Array<UmbWebMcpToo
 			name: 'umbraco_create_document',
 			title: 'Create a document',
 			description:
-				'Creates a document in one call: opens a new document of the given type, sets its name and property values, then saves it (or saves and publishes it). Returns what the save returned. For documents that vary by culture or segment, use umbraco_open_new_document and the document tools instead.',
+				'Creates a document in one call: opens a new document of the given type, sets its name and property values, then saves it (or saves and publishes it). Returns what the save returned. For a document type that varies by culture, pass names (and culturedValues) per culture instead of name: the cultures named are saved or published. For segments, use umbraco_open_new_document and the document tools instead.',
 			annotations: { consequentialHint: true, untrustedContentHint: true },
 			inputSchema: {
 				type: 'object',
@@ -100,25 +114,39 @@ export function createDocumentTools(host: UmbControllerHost): Array<UmbWebMcpToo
 						type: 'string',
 						description: 'The key of the parent document. Omit to create at the content root.',
 					},
-					name: { type: 'string' },
+					name: { type: 'string', description: 'The name, for a document type that does not vary by culture.' },
+					names: {
+						type: 'object',
+						description: 'Names by culture, for a document type that varies by culture, such as { "en-US": "Hello", "da": "Hej" }.',
+					},
 					values: {
 						type: 'object',
-						description: 'Property values by alias, each in the property editor stored format, such as { "title": "Hello" }.',
+						description:
+							'Property values by alias that do not vary by culture, each in the property editor stored format, such as { "title": "Hello" }.',
+					},
+					culturedValues: {
+						type: 'object',
+						description: 'Property values that vary by culture, by culture then alias, such as { "da": { "title": "Hej" } }.',
 					},
 					publish: { type: 'boolean', description: 'Save and publish instead of only saving.' },
 				},
-				required: ['documentType', 'name'],
+				required: ['documentType'],
 			},
+			outputSchema: SAVE_DOCUMENT_SCHEMA,
 			async execute(
 				input: {
 					documentType: string;
 					parentDocumentKey?: string;
-					name: string;
+					name?: string;
+					names?: Record<string, string>;
 					values?: Record<string, unknown>;
+					culturedValues?: Record<string, Record<string, unknown>>;
 					publish?: boolean;
 				},
 				call?: UmbWebMcpToolCall,
 			) {
+				const names = Object.entries(input.names ?? {});
+				if (!input.name && !names.length) throw new Error('Pass name, or names by culture for a document that varies by culture.');
 				const allowed = (await umbWebMcpToolHub.call(
 					'umbraco_list_allowed_document_types',
 					{ parentDocumentKey: input.parentDocumentKey },
@@ -138,11 +166,25 @@ export function createDocumentTools(host: UmbControllerHost): Array<UmbWebMcpToo
 					call,
 				)) as { workspaceReady?: boolean };
 				if (!opened.workspaceReady) throw new Error('The new document did not finish loading.');
-				await umbWebMcpToolHub.call('umbraco_set_document_name', { name: input.name }, call);
+				if (input.name) await umbWebMcpToolHub.call('umbraco_set_document_name', { name: input.name }, call);
+				// Naming a culture creates its variant
+				for (const [culture, name] of names) {
+					await umbWebMcpToolHub.call('umbraco_set_document_name', { name, culture }, call);
+				}
 				for (const [alias, value] of Object.entries(input.values ?? {})) {
 					await umbWebMcpToolHub.call('umbraco_set_document_property_value', { alias, value }, call);
 				}
-				return umbWebMcpToolHub.call(input.publish ? 'umbraco_save_and_publish_document' : 'umbraco_save_document', {}, call);
+				for (const [culture, values] of Object.entries(input.culturedValues ?? {})) {
+					for (const [alias, value] of Object.entries(values)) {
+						await umbWebMcpToolHub.call('umbraco_set_document_property_value', { alias, value, culture }, call);
+					}
+				}
+				const cultures = names.map(([culture]) => culture);
+				return umbWebMcpToolHub.call(
+					input.publish ? 'umbraco_save_and_publish_document' : 'umbraco_save_document',
+					cultures.length ? { cultures } : {},
+					call,
+				);
 			},
 		},
 		{
@@ -155,6 +197,7 @@ export function createDocumentTools(host: UmbControllerHost): Array<UmbWebMcpToo
 				properties: { documentKey: { type: 'string' } },
 				required: ['documentKey'],
 			},
+			outputSchema: OPEN_PATH_SCHEMA,
 			async execute({ documentKey }: { documentKey: string }, call?: UmbWebMcpToolCall) {
 				return openPath(
 					UMB_EDIT_DOCUMENT_WORKSPACE_PATH_PATTERN.generateAbsolute({ unique: documentKey }),

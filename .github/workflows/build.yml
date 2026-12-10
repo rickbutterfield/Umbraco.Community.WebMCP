@@ -2,7 +2,7 @@ name: Build
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'v*/dev']
   pull_request:
   workflow_dispatch:
   # release.yml runs this build, then publishes the packages it uploads
@@ -13,7 +13,8 @@ permissions:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    # Not ubuntu-latest: Playwright's --with-deps needs Ubuntu 24.04 package names
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
         with:
@@ -64,7 +65,8 @@ jobs:
   # Runs the end-to-end tests in benchmarks/tests against the test site, in Playwright's Chromium with Google's WebMCP
   # polyfill. The webmcp project needs Google Chrome with WebMCP switched on, so it only runs locally.
   e2e:
-    runs-on: ubuntu-latest
+    # Not ubuntu-latest: Playwright's --with-deps needs Ubuntu 24.04 package names
+    runs-on: ubuntu-24.04
     env:
       URL: https://localhost:44311
       UMBRACO_USER_LOGIN: e2e@example.com

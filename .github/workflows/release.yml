@@ -29,7 +29,7 @@ jobs:
 
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 10.0.x
+          dotnet-version: 11.0.x
 
       # Run immediately before the push: the key is only valid for an hour.
       - name: NuGet login (trusted publishing)
