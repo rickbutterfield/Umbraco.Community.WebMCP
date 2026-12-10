@@ -1,8 +1,13 @@
 import { expect } from '@open-wc/testing';
 import {
 	allowedGridBlockTypes,
+	areaMaxAllowed,
 	blockAndDescendants,
+	blockKeyOf,
+	countBlocks,
+	dataLeftUnused,
 	entriesAt,
+	externalContentKeys,
 	findBlock,
 	findBlockType,
 	fitColumnSpan,
@@ -12,6 +17,9 @@ import {
 	mergeValues,
 	removeBlock,
 	valuesForVariant,
+	withLayoutKeys,
+	hasLayoutKey,
+	EMPTY_KEY,
 	type UmbBlockLayoutEntry,
 } from './block-layout.js';
 
@@ -39,6 +47,22 @@ describe('block layout', () => {
 
 		it('returns undefined for a key that is not there', () => {
 			expect(findBlock(grid(), 'missing')).to.equal(undefined);
+		});
+	});
+
+	describe('areaMaxAllowed', () => {
+		const area = { key: 'a', alias: 'main' };
+
+		it('reads validationLimit, as Umbraco 19 stores it', () => {
+			expect(areaMaxAllowed({ ...area, validationLimit: { min: null, max: 2 } })).to.equal(2);
+		});
+
+		it('reads maxAllowed, as Umbraco 17 and 18 store it', () => {
+			expect(areaMaxAllowed({ ...area, maxAllowed: 3 })).to.equal(3);
+		});
+
+		it('has no limit when neither is set', () => {
+			expect(areaMaxAllowed({ ...area, validationLimit: { min: 1, max: null } })).to.equal(undefined);
 		});
 	});
 
@@ -115,6 +139,144 @@ describe('block layout', () => {
 			expect(() => insertBlock(grid(), entry, { parentKey: 'section', areaKey: null, index: 0 })).to.throw(
 				'Pass the area',
 			);
+		});
+	});
+
+	describe('layout keys (Umbraco 19)', () => {
+		/** The same Library Element placed at the root and in an area, plus a local block, each entry with its own key. */
+		function library(): Array<UmbBlockLayoutEntry> {
+			return [
+				{ key: 'k1', contentKey: 'shared', isExternalContent: true },
+				{ key: 'k2', contentKey: 'local', settingsKey: 's2' },
+				{
+					key: 'k3',
+					contentKey: 'section',
+					areas: [{ key: 'main', items: [{ contentKey: 'shared', isExternalContent: true }] }],
+				},
+			];
+		}
+
+		it('counts the blocks with a key, so two keyless placements of one Element show as ambiguous', () => {
+			expect(countBlocks(library(), 'k1')).to.equal(1);
+			expect(countBlocks(library(), 'shared')).to.equal(1);
+			const keyless: Array<UmbBlockLayoutEntry> = [
+				{ contentKey: 'shared', isExternalContent: true },
+				{ contentKey: 'shared', isExternalContent: true },
+			];
+			expect(countBlocks(keyless, 'shared')).to.equal(2);
+			expect(countBlocks(keyless, 'missing')).to.equal(0);
+		});
+
+		it('identifies a block by its layout key, falling back to the content key', () => {
+			expect(blockKeyOf({ key: 'k1', contentKey: 'c' })).to.equal('k1');
+			expect(blockKeyOf({ contentKey: 'c' })).to.equal('c');
+		});
+
+		it('finds a block by its key, and one placement of a shared content key by its own key', () => {
+			expect(findBlock(library(), 'k1')).to.include({ parentKey: null, areaKey: null, index: 0 });
+			expect(findBlock(library(), 'k2')!.entry.contentKey).to.equal('local');
+		});
+
+		it('finds a keyless nested entry by its content key, with its parent by key', () => {
+			expect(findBlock(library(), 'shared')).to.include({ parentKey: 'k3', areaKey: 'main', index: 0 });
+		});
+
+		it('does not find a block by a content key its entry has a key to hide', () => {
+			expect(findBlock(library(), 'local')).to.equal(undefined);
+		});
+
+		it('removes only the placement asked for', () => {
+			const { layouts, removed } = removeBlock(library(), 'k1');
+
+			expect(removed.key).to.equal('k1');
+			expect(layouts.map((x) => x.key)).to.deep.equal(['k2', 'k3']);
+			expect(entriesAt(layouts, 'k3', 'main')).to.have.length(1);
+		});
+
+		it('removes the nested placement and leaves the root one', () => {
+			const { layouts } = removeBlock(library(), 'shared');
+
+			expect(layouts.map((x) => x.key)).to.deep.equal(['k1', 'k2', 'k3']);
+			expect(entriesAt(layouts, 'k3', 'main')).to.have.length(0);
+		});
+
+		it('inserts into the area of a block by its layout key, not its content key', () => {
+			const result = insertBlock(
+				library(),
+				{ key: 'n', contentKey: 'n' },
+				{ parentKey: 'k3', areaKey: 'main', index: -1 },
+			);
+
+			expect(entriesAt(result, 'k3', 'main')).to.have.length(2);
+			expect(() =>
+				insertBlock(library(), { key: 'n', contentKey: 'n' }, { parentKey: 'section', areaKey: 'main', index: -1 }),
+			).to.throw('There is no block with key "section"');
+		});
+
+		it('keeps the key when a block is moved', () => {
+			const { layouts, removed } = removeBlock(library(), 'k1');
+			const result = insertBlock(layouts, removed, { parentKey: 'k3', areaKey: 'main', index: 0 });
+
+			expect(entriesAt(result, 'k3', 'main')!.map(blockKeyOf)).to.deep.equal(['k1', 'shared']);
+		});
+
+		it('treats the empty key the server writes for a nested entry as no key', () => {
+			const entry = { key: EMPTY_KEY, contentKey: 'c' };
+
+			expect(hasLayoutKey(entry)).to.equal(false);
+			expect(blockKeyOf(entry)).to.equal('c');
+		});
+
+		it('gives every entry without a key its content key, nested ones included, and leaves keyed ones alone', () => {
+			const keyed = { key: 'k', contentKey: 'c' };
+			const result = withLayoutKeys([
+				keyed,
+				{
+					contentKey: 'section',
+					areas: [{ key: 'main', items: [{ key: EMPTY_KEY, contentKey: 'a' }, { contentKey: 'b' }] }],
+				},
+			]);
+
+			expect(result[0]).to.equal(keyed);
+			expect(result[1].key).to.equal('section');
+			expect(result[1].areas![0].items.map((x) => x.key)).to.deep.equal(['a', 'b']);
+		});
+
+		it('returns the same entries when every one has a key', () => {
+			const layouts = library().slice(1, 2);
+
+			expect(withLayoutKeys(layouts)[0]).to.equal(layouts[0]);
+		});
+
+		it('lists the content keys of Library blocks once, nested ones included', () => {
+			expect(externalContentKeys(library())).to.deep.equal(['shared']);
+		});
+	});
+
+	describe('dataLeftUnused', () => {
+		it('keeps the content a remaining placement still uses', () => {
+			const layouts = [{ key: 'b', contentKey: 'shared' }];
+			const removed = [{ key: 'a', contentKey: 'shared', settingsKey: 'sa' }];
+
+			expect(dataLeftUnused(layouts, removed)).to.deep.equal({ contentKeys: [], settingsKeys: ['sa'] });
+		});
+
+		it('deletes content and settings no remaining entry uses', () => {
+			const removed = [{ key: 'a', contentKey: 'ca', settingsKey: 'sa' }];
+
+			expect(dataLeftUnused([], removed)).to.deep.equal({ contentKeys: ['ca'], settingsKeys: ['sa'] });
+		});
+
+		it('never deletes the content of a Library block', () => {
+			const removed = [{ key: 'a', contentKey: 'element', isExternalContent: true }];
+
+			expect(dataLeftUnused([], removed).contentKeys).to.deep.equal([]);
+		});
+
+		it('works on keyless layouts, as on Umbraco 17 and 18', () => {
+			const removed = blockAndDescendants({ contentKey: 'a', areas: [{ key: 'x', items: [{ contentKey: 'b' }] }] });
+
+			expect(dataLeftUnused([{ contentKey: 'c' }], removed).contentKeys).to.deep.equal(['a', 'b']);
 		});
 	});
 

@@ -153,7 +153,16 @@ export const DOCUMENT_STATE_SCHEMA = {
 			},
 		},
 	},
-	required: ['key', 'isNew', 'hasUnsavedChanges', 'documentTypeKey', 'variants', 'variantOptions', 'properties', 'values'],
+	required: [
+		'key',
+		'isNew',
+		'hasUnsavedChanges',
+		'documentTypeKey',
+		'variants',
+		'variantOptions',
+		'properties',
+		'values',
+	],
 };
 
 /** What saving or publishing the open document returns. */
@@ -177,7 +186,15 @@ export const SAVE_DOCUMENT_SCHEMA = {
 export const OK_SCHEMA = { type: 'object', properties: { ok: BOOLEAN }, required: ['ok'] };
 
 const BLOCK_PROPERTIES = {
-	key: STRING,
+	key: {
+		type: 'string',
+		description:
+			'Identifies the block in the block tools: its layout entry key on Umbraco 19, its content key on 17 and 18.',
+	},
+	contentKey: { type: 'string', description: 'The key of its content. A Library block shares it with other blocks.' },
+	isExternalContent: { type: 'boolean', description: 'Only when true: a Library block, whose content is an Element.' },
+	contentLoaded: { type: 'boolean', description: 'Only when false: the Library Element could not be loaded.' },
+	contentNote: { type: 'string', description: 'Why a Library block has no block type or values.' },
 	index: { type: 'number' },
 	blockType: NULLABLE_STRING,
 	contentTypeKey: NULLABLE_STRING,
@@ -193,7 +210,11 @@ const BLOCK_PROPERTIES = {
 			properties: {
 				key: STRING,
 				alias: STRING,
-				blocks: { type: 'array', description: 'Blocks in the area, in the shape of a block.', items: { type: 'object' } },
+				blocks: {
+					type: 'array',
+					description: 'Blocks in the area, in the shape of a block.',
+					items: { type: 'object' },
+				},
 			},
 			required: ['key', 'alias', 'blocks'],
 		},

@@ -9,15 +9,17 @@
   </ItemGroup>
   <!-- Umbraco packages -->
   <ItemGroup>
-    <!-- The package supports Umbraco 17 and 18 (tested on 17.0.0 and 18.2.1) -->
-    <PackageVersion Include="Umbraco.Cms.Infrastructure" Version="[17.0.0, 19.0.0)" />
+    <!-- This line supports Umbraco 19; v18/dev and v17/dev carry 18 and 17 -->
+    <PackageVersion Include="Umbraco.Cms.Infrastructure" Version="[19.0.0, 20.0.0)" />
   </ItemGroup>
   <!-- Test site -->
   <ItemGroup>
-    <PackageVersion Include="Umbraco.Cms" Version="18.2.1" />
-    <PackageVersion Include="Umbraco.Cms.DevelopmentMode.Backoffice" Version="18.2.1" />
-    <PackageVersion Include="Umbraco.TheStarterKit" Version="18.0.0" />
-    <PackageVersion Include="Umbraco.Forms" Version="18.2.1" />
+    <PackageVersion Include="Umbraco.Cms" Version="19.0.0" />
+    <PackageVersion Include="Umbraco.Cms.DevelopmentMode.Backoffice" Version="19.0.0" />
+    <PackageVersion Include="Umbraco.TheStarterKit" Version="19.0.0" />
+    <PackageVersion Include="Umbraco.Forms" Version="19.0.0" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageVersion Include="Microsoft.ICU.ICU4C.Runtime" Version="72.1.0.3" />
   </ItemGroup>
 </Project>

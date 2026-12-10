@@ -16,7 +16,11 @@ export interface UmbBlockLayoutArea {
 }
 
 export interface UmbBlockLayoutEntry {
+	/** The layout entry's own key, from Umbraco 19. Umbraco 17 and 18 have none. */
+	key?: string;
 	contentKey: string;
+	/** Library block, from Umbraco 19: the content is an Element in the Library, shared by every block that uses it. */
+	isExternalContent?: boolean;
 	settingsKey?: string | null;
 	columnSpan?: number;
 	rowSpan?: number;
@@ -54,25 +58,74 @@ export interface UmbBlockGridAreaTypeLike {
 	key: string;
 	alias: string;
 	columnSpan?: number;
+	/** The most blocks the area takes, from Umbraco 19. Earlier versions have `maxAllowed` instead. */
+	validationLimit?: { min?: number | null; max?: number | null };
+	/** The most blocks the area takes, before Umbraco 19 moved it to `validationLimit`. */
 	maxAllowed?: number;
 	specifiedAllowance?: Array<{ elementTypeKey?: string; groupKey?: string }>;
 }
 
-/** Finds a block anywhere in the layout, with where it sits. */
+/** What Umbraco 19's server writes as the key of a nested Block Grid entry that has none (its `Guid` can't be null). */
+export const EMPTY_KEY = '00000000-0000-0000-0000-000000000000';
+
+/** Whether the entry has a layout key of its own: Umbraco 17 and 18 have none, nor has a nested entry on 19. */
+export function hasLayoutKey(entry: UmbBlockLayoutEntry) {
+	return Boolean(entry.key) && entry.key !== EMPTY_KEY;
+}
+
+/**
+ * What identifies a block: its layout entry's own key from Umbraco 19, where one content key (a Library block) can sit
+ * in several entries, or its content key before that and for an entry without a key.
+ */
+export function blockKeyOf(entry: UmbBlockLayoutEntry) {
+	return hasLayoutKey(entry) ? entry.key! : entry.contentKey;
+}
+
+/** The entries with a key on each one, nested ones included. Entries that have one are returned as they are. */
+export function withLayoutKeys(entries: Array<UmbBlockLayoutEntry>): Array<UmbBlockLayoutEntry> {
+	return entries.map((entry) => {
+		const areas = entry.areas?.map((area) => ({ ...area, items: withLayoutKeys(area.items) }));
+		const changed =
+			!hasLayoutKey(entry) || areas?.some((area, i) => area.items.some((x, j) => x !== entry.areas![i].items[j]));
+		if (!changed) return entry;
+		return { ...entry, ...(hasLayoutKey(entry) ? {} : { key: entry.contentKey }), ...(areas ? { areas } : {}) };
+	});
+}
+
+/** How many entries, nested ones included, have the block key. More than one only for keyless Library blocks. */
+export function countBlocks(layouts: ReadonlyArray<UmbBlockLayoutEntry>, key: string): number {
+	return layouts.reduce(
+		(count, entry) =>
+			count +
+			(blockKeyOf(entry) === key ? 1 : 0) +
+			(entry.areas ?? []).reduce((n, area) => n + countBlocks(area.items, key), 0),
+		0,
+	);
+}
+
+/** Finds a block anywhere in the layout by its block key, with where it sits. */
 export function findBlock(
 	layouts: ReadonlyArray<UmbBlockLayoutEntry>,
-	contentKey: string,
+	key: string,
 	parentKey: string | null = null,
 	areaKey: string | null = null,
 ): (UmbBlockPosition & { entry: UmbBlockLayoutEntry }) | undefined {
 	for (const [index, entry] of layouts.entries()) {
-		if (entry.contentKey === contentKey) return { entry, parentKey, areaKey, index };
+		if (blockKeyOf(entry) === key) return { entry, parentKey, areaKey, index };
 		for (const area of entry.areas ?? []) {
-			const found = findBlock(area.items, contentKey, entry.contentKey, area.key);
+			const found = findBlock(area.items, key, blockKeyOf(entry), area.key);
 			if (found) return found;
 		}
 	}
 	return undefined;
+}
+
+/**
+ * The most blocks a Block Grid area takes, or undefined for no limit. Umbraco 19 moved it from `maxAllowed` to
+ * `validationLimit`, and migrates existing data types.
+ */
+export function areaMaxAllowed(area: UmbBlockGridAreaTypeLike) {
+	return area.validationLimit?.max ?? area.maxAllowed ?? undefined;
 }
 
 /** The entry and every entry nested in its areas, depth first. */
@@ -92,13 +145,13 @@ export function entriesAt(
 	return parent.areas?.find((area) => area.key === areaKey)?.items ?? [];
 }
 
-/** Removes a block, with everything in its areas. Throws when it isn't in the layout. */
-export function removeBlock(layouts: ReadonlyArray<UmbBlockLayoutEntry>, contentKey: string) {
+/** Removes one block by its block key, with everything in its areas. Throws when it isn't in the layout. */
+export function removeBlock(layouts: ReadonlyArray<UmbBlockLayoutEntry>, key: string) {
 	let removed: UmbBlockLayoutEntry | undefined;
 	const without = (entries: ReadonlyArray<UmbBlockLayoutEntry>): Array<UmbBlockLayoutEntry> =>
 		entries
 			.filter((entry) => {
-				if (entry.contentKey !== contentKey) return true;
+				if (removed || blockKeyOf(entry) !== key) return true;
 				removed = entry;
 				return false;
 			})
@@ -106,8 +159,40 @@ export function removeBlock(layouts: ReadonlyArray<UmbBlockLayoutEntry>, content
 				entry.areas ? { ...entry, areas: entry.areas.map((area) => ({ ...area, items: without(area.items) })) } : entry,
 			);
 	const result = without(layouts);
-	if (!removed) throw new Error(`There is no block with key "${contentKey}".`);
+	if (!removed) throw new Error(`There is no block with key "${key}".`);
 	return { layouts: result, removed };
+}
+
+/** The content keys of the Library blocks in the layout, once each, nested ones included. */
+export function externalContentKeys(layouts: ReadonlyArray<UmbBlockLayoutEntry>): Array<string> {
+	const keys = layouts
+		.flatMap(blockAndDescendants)
+		.filter((x) => x.isExternalContent)
+		.map((x) => x.contentKey);
+	return [...new Set(keys)];
+}
+
+/**
+ * The content and settings to delete along with removed blocks: what no entry of the remaining layout uses. A Library
+ * block's content belongs to its Element and is never deleted, and a content key a remaining block shares stays.
+ */
+export function dataLeftUnused(
+	layouts: ReadonlyArray<UmbBlockLayoutEntry>,
+	removed: ReadonlyArray<UmbBlockLayoutEntry>,
+) {
+	const remaining = layouts.flatMap(blockAndDescendants);
+	const contentKeys = new Set(remaining.map((x) => x.contentKey));
+	const settingsKeys = new Set(remaining.flatMap((x) => (x.settingsKey ? [x.settingsKey] : [])));
+	return {
+		contentKeys: [
+			...new Set(
+				removed.filter((x) => !x.isExternalContent && !contentKeys.has(x.contentKey)).map((x) => x.contentKey),
+			),
+		],
+		settingsKeys: [
+			...new Set(removed.flatMap((x) => (x.settingsKey && !settingsKeys.has(x.settingsKey) ? [x.settingsKey] : []))),
+		],
+	};
 }
 
 /**
@@ -130,7 +215,7 @@ export function insertBlock(
 	let found = false;
 	const into = (entries: ReadonlyArray<UmbBlockLayoutEntry>): Array<UmbBlockLayoutEntry> =>
 		entries.map((current) => {
-			if (current.contentKey === parentKey) {
+			if (blockKeyOf(current) === parentKey) {
 				found = true;
 				const areas = current.areas ?? [];
 				const area = areas.find((x) => x.key === areaKey);

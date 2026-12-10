@@ -402,3 +402,124 @@ test('offers the block tools only for document types with a block property, foll
 	expect(listed.editor).toBe('Umbraco.BlockList');
 	expect(listed.blocks).toEqual([]);
 });
+
+// Umbraco 19 only: Library blocks, where one Element in the Library sits in several layout entries. Each entry has its
+// own key, which is what the block tools identify a block by. Earlier versions have Elements but no Library blocks.
+test('keeps Library blocks apart by layout key, and refuses to edit their shared content', async ({ page, umbracoApi }) => {
+	const information = await (await umbracoApi.element.api.get(`${umbracoApi.element.api.baseUrl}/umbraco/management/api/v1/server/information`)).json();
+	test.skip(parseInt(information.version) < 19, 'Library blocks exist from Umbraco 19');
+	const arranged = await arrange(umbracoApi);
+	const libraryName = 'WebMCP shared hero';
+	const nestedName = 'WebMCP shared text';
+	await umbracoApi.element.ensureNameNotExists(libraryName);
+	await umbracoApi.element.ensureNameNotExists(nestedName);
+	try {
+		const shared = await umbracoApi.element.createElementWithTextContent(libraryName, arranged.heroType, 'Shared hero', 'Textstring');
+		await umbracoApi.element.publish(shared);
+		const nested = await umbracoApi.element.createElementWithTextContent(nestedName, arranged.textType, 'Shared text', 'Textstring');
+		await umbracoApi.element.publish(nested);
+		const { call } = meter(page);
+		await call('umbraco_open_document', { documentKey: arranged.documentId });
+
+		// The same Element twice, and a local Quote. Entries from 18 have no key, so the local one has none either.
+		const [first, second] = [randomUUID(), randomUUID()];
+		await call('umbraco_set_document_property_value', {
+			alias: listAlias,
+			value: {
+				layout: {
+					'Umbraco.BlockList': [
+						{ key: first, contentKey: shared, isExternalContent: true },
+						{ key: second, contentKey: shared, isExternalContent: true },
+						{ contentKey: arranged.oldQuoteKey },
+					],
+				},
+				contentData: [{ key: arranged.oldQuoteKey, contentTypeKey: arranged.quoteType, values: [textValue('Old quote')] }],
+				settingsData: [],
+				expose: [{ contentKey: arranged.oldQuoteKey, culture: null, segment: null }],
+			},
+		});
+		// A Section whose area holds the Library Element as a nested entry, which the server gives no key
+		const sectionKey = randomUUID();
+		const areaKey = await umbracoApi.dataType.getBlockGridAreaKeyFromBlock(names.blockGrid, arranged.sectionType, 'main');
+		await call('umbraco_set_document_property_value', {
+			alias: gridAlias,
+			value: {
+				layout: {
+					'Umbraco.BlockGrid': [
+						{
+							key: sectionKey,
+							contentKey: sectionKey,
+							columnSpan: 12,
+							rowSpan: 1,
+							areas: [{ key: areaKey, items: [{ contentKey: nested, isExternalContent: true, columnSpan: 6, rowSpan: 1 }] }],
+						},
+					],
+				},
+				contentData: [{ key: sectionKey, contentTypeKey: arranged.sectionType, values: [textValue('Section')] }],
+				settingsData: [],
+				expose: [{ contentKey: sectionKey, culture: null, segment: null }],
+			},
+		});
+		expect((await call('umbraco_save_document')).completed).toBe(true);
+		await call('umbraco_open_document', { documentKey: arranged.documentId });
+
+		// Listing: layout key and content key apart, the Element's block type and values resolved from the Library
+		const listed = await call('umbraco_list_blocks', { alias: listAlias });
+		expect(listed.blocks.map((x: any) => [x.key, x.contentKey, x.isExternalContent ?? false, x.blockType, x.values[textAlias]])).toEqual([
+			[first, shared, true, names.heroType, 'Shared hero'],
+			[second, shared, true, names.heroType, 'Shared hero'],
+			[arranged.oldQuoteKey, arranged.oldQuoteKey, false, names.quoteType, 'Old quote'],
+		]);
+
+		// The content is shared, so editing it here is refused, naming where to edit it
+		const refused = await call('umbraco_set_block_values', { alias: listAlias, key: first, values: { [textAlias]: 'Changed' } });
+		expect(refused.error).toContain('Library section');
+
+		// Removing one placement leaves the other, still resolved
+		const removed = await call('umbraco_remove_block', { alias: listAlias, key: first });
+		expect(removed.blocks.map((x: any) => [x.key, x.values[textAlias]])).toEqual([
+			[second, 'Shared hero'],
+			[arranged.oldQuoteKey, 'Old quote'],
+		]);
+
+		// Moving keeps the key, and moves that placement only
+		const moved = await call('umbraco_move_block', { alias: listAlias, key: second, index: 1 });
+		expect(moved.blocks.map((x: any) => x.key)).toEqual([arranged.oldQuoteKey, second]);
+
+		// A nested entry without a key is found by its content key, and moves out of the area to the root
+		const grid = await call('umbraco_list_blocks', { alias: gridAlias });
+		expect(grid.blocks[0].areas[0].blocks.map((x: any) => [x.key, x.isExternalContent, x.values[textAlias]])).toEqual([
+			[nested, true, 'Shared text'],
+		]);
+		const out = await call('umbraco_move_block', { alias: gridAlias, key: nested, index: 0 });
+		expect(out.blocks.map((x: any) => x.key)).toEqual([nested, sectionKey]);
+
+		// A new block gets a layout key of its own
+		const added = await call('umbraco_add_block', { alias: listAlias, blockType: names.quoteType, index: 0 });
+		expect((await call('umbraco_save_document')).completed).toBe(true);
+
+		const savedLayout = (await savedValue(umbracoApi, arranged.documentId, listAlias)).layout['Umbraco.BlockList'];
+		expect(savedLayout.map((x: any) => [x.key, x.contentKey, x.isExternalContent ?? false])).toEqual([
+			[added.key, added.key, false],
+			[arranged.oldQuoteKey, arranged.oldQuoteKey, false],
+			[second, shared, true],
+		]);
+		// Library content isn't stored in the document
+		const savedList = await savedValue(umbracoApi, arranged.documentId, listAlias);
+		expect(savedList.contentData.map((x: any) => x.key).sort()).toEqual([added.key, arranged.oldQuoteKey].sort());
+		expect(savedList.expose.map((x: any) => x.contentKey).sort()).toEqual([added.key, arranged.oldQuoteKey].sort());
+		// The entry that left the area keeps its content key as its layout key, as the grid matches entries by key
+		const savedGrid = (await savedValue(umbracoApi, arranged.documentId, gridAlias)).layout['Umbraco.BlockGrid'];
+		expect(savedGrid.map((x: any) => [x.key, x.contentKey, x.isExternalContent ?? false])).toEqual([
+			[nested, nested, true],
+			[sectionKey, sectionKey, false],
+		]);
+		// The Library Element was not touched
+		const element = await umbracoApi.element.get(shared);
+		expect(element.values.find((x: any) => x.alias === textAlias)?.value).toBe('Shared hero');
+	} finally {
+		await umbracoApi.document.ensureNameNotExists(names.document);
+		await umbracoApi.element.ensureNameNotExists(libraryName);
+		await umbracoApi.element.ensureNameNotExists(nestedName);
+	}
+});

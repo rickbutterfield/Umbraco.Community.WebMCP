@@ -17,7 +17,7 @@ In the Hints column, R is `readOnlyHint`, C is `consequentialHint` and U is `unt
 | `umbraco_list_sections` | always | Sections the current user can access | R |
 | `umbraco_list_section_menu` | always | A section's sidebar menu items, with their tree alias or entity type | R |
 | `umbraco_get_tree_items` | always | Root entity and root items of a tree, or the children of an item | R, U |
-| `umbraco_search_entities` | always | Find entities by name with the backoffice search; returns their paths | R, U |
+| `umbraco_search_entities` | always | Find entities by name with the backoffice search; returns their paths. Can miss items while the search index builds after startup or an upgrade | R, U |
 | `umbraco_open_entity` | always | Open `section/{section}/workspace/{entityType}/edit/{unique}` | none |
 | `umbraco_run_entity_action` | always | Run an action from an entity's "..." menu by label, such as Trash; lists them without one | C |
 | `umbraco_run_create_option` | always | Run an option from an entity's Create dialog by label, such as New Form; lists them without one | none |
@@ -32,13 +32,13 @@ In the Hints column, R is `readOnlyHint`, C is `consequentialHint` and U is `unt
 | `umbraco_get_workspace_info` | any workspace open | Workspace alias, entity type, key, new and unsaved state, and footer actions | R |
 | `umbraco_run_workspace_action` | any workspace open | Run a workspace footer button by label, such as Save; `umbraco_get_workspace_info` lists them | C |
 | `umbraco_get_document_state` | document workspace open | Key, variants, variant options (every culture, created or not), properties and current (unsaved) values | R, U |
-| `umbraco_set_document_name` | document workspace open | Set the name for a variant | none |
+| `umbraco_set_document_name` | document workspace open | Set the name for a culture | none |
 | `umbraco_get_property_value_shape` | document workspace open | The stored format a property's value needs: editor, data type configuration, shape, example and allowed block types | R, U |
 | `umbraco_set_document_property_value` | document workspace open | Set a value by alias (stored format) | none |
 | `umbraco_save_document` / `umbraco_save_and_publish_document` | document workspace open | Same as the buttons | C, U |
 | `umbraco_list_blocks` | document with a Block List or Block Grid property open | The blocks in a Block List or Block Grid property (keys, block types, values, settings, grid areas) and the block types that can be added | R, U |
 | `umbraco_add_block` | document with a Block List or Block Grid property open | Add a block of an allowed type, with values, at an index or in a Block Grid area | U |
-| `umbraco_set_block_values` | document with a Block List or Block Grid property open | Set a block's values or settings by its key | U |
+| `umbraco_set_block_values` | document with a Block List or Block Grid property open | Set a block's values or settings by its key (only settings for a Library block, Umbraco 19) | U |
 | `umbraco_remove_block` / `umbraco_move_block` | document with a Block List or Block Grid property open | Remove a block (with its area blocks), or move it to an index or into or out of a Block Grid area | U |
 | `umbraco_get_tool_description` | WebMCP surface enabled | A tool's full description (WebMCP gets the first sentence only) | R |
 
@@ -125,8 +125,15 @@ current user's permissions still apply. The host decides what to do with them; f
   tool returns the element type keys or Block Grid area keys a new block needs. The block tools load the property into
   the backoffice's own block manager, so a new block gets the property editors' default values, its settings and its
   `expose` entries, then they write the value back to the document. They work whichever tab the property is on,
-  without its editor on screen. Blocks are identified by their key (the content key) from `umbraco_list_blocks`;
-  values go in by property alias, each in its property editor's stored format. For a document that varies by
+  without its editor on screen. Blocks are identified by their `key` from `umbraco_list_blocks`: the block's own layout key. A
+  block also reports its `contentKey`. A **Library block** (`isExternalContent: true`) uses an Element from the Library section, and the same Element
+  can sit in several blocks. `umbraco_list_blocks` gives its block type and values once the backoffice has loaded the
+  Element, waiting up to three seconds for it; if it hasn't (the Element was deleted, or the user can't read it), the
+  block says `contentLoaded: false` and has no block type or values. `umbraco_set_block_values` sets only a Library
+  block's settings, which are its own; its values are shared, so edit the Element in the Library section. `umbraco_remove_block` and
+  `umbraco_move_block` act on that one block only, and removing it leaves the Element and the other blocks that use it
+  alone. On 19, every tool that writes a block property gives each block in it a layout key, nested ones included. If one Element was placed twice without layout keys (by
+  the API or an import), the two blocks share a key and the tools refuse to pick one. Values go in by property alias, each in its property editor's stored format. For a document that varies by
   culture, pass `culture`. In a Block Grid, `parentKey` and `area` (alias or key) put a block in another block's area;
   the tools refuse block types the root or area doesn't allow, more blocks than its maximum, and moving a block into
   its own areas, and size a block to its container as the grid does. Each change returns the blocks afterwards. Blocks

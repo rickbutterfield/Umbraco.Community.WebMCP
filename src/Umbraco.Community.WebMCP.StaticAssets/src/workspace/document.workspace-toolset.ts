@@ -269,7 +269,15 @@ export class UmbDocumentWebMcpToolset extends UmbControllerBase implements UmbWe
 			hasUnsavedChanges: workspace.getHasUnpersistedChanges(),
 			documentTypeKey: workspace.getContentTypeUnique() ?? null,
 			variants:
-				workspace.getVariants()?.map(({ culture, segment, name, state }) => ({ culture, segment, name, state })) ?? [],
+				workspace
+					.getVariants()
+					// Umbraco 19 dropped segment from the variant model; 17 and 18 still have it
+					?.map((variant) => ({
+						culture: variant.culture,
+						segment: (variant as { segment?: string | null }).segment ?? null,
+						name: variant.name,
+						state: variant.state,
+					})) ?? [],
 			variantOptions: await this.#getCultureOptions(),
 			properties: properties.map(({ alias, name, variesByCulture, variesBySegment, dataType, validation }) => ({
 				alias,
@@ -457,15 +465,16 @@ export class UmbDocumentWebMcpToolset extends UmbControllerBase implements UmbWe
 			{
 				name: 'umbraco_set_document_name',
 				title: 'Set document name',
-				description: 'Sets the name of the open document for a variant. Does not save.',
+				description: 'Sets the name of the open document for a culture. Does not save.',
 				inputSchema: {
 					type: 'object',
-					properties: { name: { type: 'string' }, ...VARIANT_PROPERTIES },
+					// Names belong to cultures, not segments: Umbraco 19 throws for a segmented variant's name
+					properties: { name: { type: 'string' }, culture: VARIANT_PROPERTIES.culture },
 					required: ['name'],
 				},
 				outputSchema: OK_SCHEMA,
-				execute: async (input: UmbVariantInput & { name: string }, call?: UmbWebMcpToolCall) => {
-					(await this.#getReadyWorkspace(call?.signal)).setName(input.name, toVariantId(input));
+				execute: async (input: { name: string; culture?: string | null }, call?: UmbWebMcpToolCall) => {
+					(await this.#getReadyWorkspace(call?.signal)).setName(input.name, new UmbVariantId(input.culture ?? null));
 					return { ok: true };
 				},
 			},

@@ -36,8 +36,9 @@ export function getButtons(modalElement: Element): Array<UmbWebMcpModalButton> {
 	const skip = (element: Element) =>
 		element.localName === 'uui-menu-item' ||
 		(element !== modalElement && (element as any).modalContext !== undefined);
+	// Visibility leaves out buttons nobody can see, such as the hidden "More" overflow button every uui-tab-group renders
 	return [...walk(modalElement, skip)]
-		.filter((element) => element.localName === 'uui-button')
+		.filter((element) => element.localName === 'uui-button' && (element.checkVisibility?.() ?? true))
 		.map((element) => ({
 			element: element as HTMLElement,
 			id: element.id || null,
