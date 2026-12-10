@@ -325,10 +325,11 @@ test('describes a block list value and saves the example it gives', async ({ pag
 });
 
 test('describes an editor it has no description for from the schema Umbraco gives', async ({ page, umbracoApi }) => {
-	const memberPicker = await umbracoApi.dataType.getByName('Member Picker');
+	// By its fixed key: a fresh install names it "Single Member Picker", a site upgraded from 18 "Member Picker"
+	const memberPicker = await umbracoApi.dataType.get('1ea2e01f-ebd8-4ce1-8d71-6b1149e63548');
 	const documentTypeId = await umbracoApi.documentType.createDocumentTypeWithPropertyEditor(
 		documentTypeName,
-		'Member Picker',
+		memberPicker.name,
 		memberPicker.id,
 	);
 	await callWebMcp(page, 'umbraco_open_new_document', { documentTypeKey: documentTypeId });
