@@ -317,7 +317,7 @@ const DESCRIBERS: Record<string, UmbWebMcpShapeDescriber> = {
 		shape: 'Array<string>',
 		example: ['<member key>'],
 		notes: [
-			"The picked members' keys (GUIDs), from umbraco_search_entities or umbraco_get_tree_items.",
+			"The picked members' keys (GUIDs), from umbraco_search_entities.",
 			...limitNotes(config.validationLimit, 'members'),
 			...(config.filter ? [`Only members of these member types (keys): ${config.filter}.`] : []),
 		],
