@@ -10,6 +10,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Added
 
+- `umbraco_get_property_value_shape` returns Umbraco's own JSON Schema (`jsonSchema` and `valueTypeName`, `inferred:
+  false`) for editors it has no description for, such as Image Cropper and Member Picker, before inferring the shape
+  from the current value. It asks `GET /data-type/{id}/schema` only for those editors, and infers as before when
+  Umbraco has no schema.
 - Umbraco 19 support, on .NET 11. The packages need `Umbraco.Cms.Infrastructure` 19 (`[19.0.0, 20.0.0)`), and the
   client builds against `@umbraco-cms/backoffice` 19. The block tools read Block Grid area limits from
   `validationLimit`, and the modal tools skip the hidden "More" button of tab groups.

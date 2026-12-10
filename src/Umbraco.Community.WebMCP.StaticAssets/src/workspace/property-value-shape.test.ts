@@ -2,6 +2,7 @@ import { expect } from '@open-wc/testing';
 import {
 	configToObject,
 	describeValueShape,
+	describeValueShapeWithSchemaFallback,
 	getBlockElementTypeKeys,
 	inferShape,
 	type UmbWebMcpElementType,
@@ -421,6 +422,67 @@ describe('property value shape', () => {
 			expect(shape.shape).to.equal('unknown');
 			expect(shape.example).to.equal(null);
 			expect(shape.notes[0]).to.contain('no value to infer it from');
+		});
+	});
+
+	describe('falling back to the schema Umbraco gives', () => {
+		const schema = { valueTypeName: 'MemberValue', jsonSchema: { type: 'string', format: 'uuid' } };
+
+		it('does not ask for a schema when the editor has a describer', async () => {
+			let calls = 0;
+			const shape = await describeValueShapeWithSchemaFallback(
+				{ editorAlias: 'Umbraco.TextBox', config: {} },
+				async () => {
+					calls++;
+					return schema;
+				},
+			);
+
+			expect(calls).to.equal(0);
+			expect(shape.jsonSchema).to.equal(undefined);
+		});
+
+		it('returns the schema for an editor without a describer', async () => {
+			const shape = await describeValueShapeWithSchemaFallback(
+				{ editorAlias: 'My.Editor', config: {} },
+				async () => schema,
+			);
+
+			expect(shape.jsonSchema).to.equal(schema.jsonSchema);
+			expect(shape.valueTypeName).to.equal('MemberValue');
+			expect(shape.inferred).to.equal(false);
+			expect(shape.shape).to.equal('See jsonSchema.');
+		});
+
+		it('uses the current value as the example next to the schema', async () => {
+			const shape = await describeValueShapeWithSchemaFallback(
+				{ editorAlias: 'My.Editor', config: {}, value: 'abc' },
+				async () => schema,
+			);
+
+			expect(shape.example).to.equal('abc');
+		});
+
+		it('infers the shape when Umbraco has no schema (404)', async () => {
+			const shape = await describeValueShapeWithSchemaFallback(
+				{ editorAlias: 'My.Editor', config: {}, value: { id: 1 } },
+				async () => null,
+			);
+
+			expect(shape.inferred).to.equal(true);
+			expect(shape.shape).to.equal('{ id: number }');
+			expect(shape.jsonSchema).to.equal(undefined);
+		});
+
+		it('infers the shape when reading the schema throws', async () => {
+			const shape = await describeValueShapeWithSchemaFallback(
+				{ editorAlias: 'My.Editor', config: {}, value: 1 },
+				async () => {
+					throw new Error('offline');
+				},
+			);
+
+			expect(shape.inferred).to.equal(true);
 		});
 	});
 });

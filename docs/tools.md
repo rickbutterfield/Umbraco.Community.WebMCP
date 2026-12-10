@@ -105,8 +105,10 @@ current user's permissions still apply. The host decides what to do with them; f
   differs by editor. `umbraco_get_property_value_shape` returns the property's editor (`editorAlias`, `editorUiAlias`),
   its data type configuration, the shape as a TypeScript type, an example and notes, from the backoffice's own value
   types and the data type at runtime. Block editors also get `blockTypes`, with each allowed element type's properties;
-  pass a property's `dataTypeKey` to describe it. Editors it doesn't know are described from the current value, with
-  `inferred: true`. It covers text, rich text, media, content and multinode tree pickers, multi URL pickers, block list,
+  pass a property's `dataTypeKey` to describe it. Editors it has no description for (such as Image Cropper and Member Picker) return the JSON Schema Umbraco gives for the
+  editor, as `jsonSchema` and `valueTypeName` with `inferred: false` (Umbraco 17.4 and later; the call is
+  `GET /data-type/{id}/schema`, made only for these editors); the current value is the example. Editors with no schema
+  either are described from the current value, with `inferred: true`. It covers text, rich text, media, content and multinode tree pickers, multi URL pickers, block list,
   grid and single block, tags, dropdowns, checkbox and radio button lists, toggles, numbers, sliders, dates, colors,
   multiple text strings and upload fields.
 - **Pick with `umbraco_select_picker_item`, not `umbraco_set_modal_value`.** Pickers keep their selection in their
