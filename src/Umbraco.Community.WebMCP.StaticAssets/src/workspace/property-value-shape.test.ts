@@ -118,7 +118,7 @@ describe('property value shape', () => {
 		it('builds a media picker entry with a new key and an empty media type alias', () => {
 			const shape = describeValueShape({
 				editorAlias: 'Umbraco.MediaPicker3',
-				config: { multiple: false, validationLimit: { min: 1, max: null } },
+				config: { validationLimit: { min: 1, max: null } },
 				newKey: keys(),
 			});
 
@@ -126,7 +126,8 @@ describe('property value shape', () => {
 				{ key: 'key-1', mediaKey: '<media key>', mediaTypeAlias: '', focalPoint: null, crops: [] },
 			]);
 			expect(shape.notes).to.include('Minimum items: 1.');
-			expect(shape.notes).to.include('Holds one item: multiple is off.');
+			// An empty or old "multiple" setting doesn't make it single on Umbraco 19
+			expect(shape.notes.some((note) => note.startsWith('Holds one item'))).to.equal(false);
 		});
 
 		it('picks the entity type of a multinode tree picker from its start node', () => {

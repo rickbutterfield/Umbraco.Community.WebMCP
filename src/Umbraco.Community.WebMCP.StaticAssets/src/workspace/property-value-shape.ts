@@ -521,8 +521,8 @@ function mediaPickerDescriber(single: boolean): UmbWebMcpShapeDescriber {
 			"Each entry has a new GUID as key and the media item's key as mediaKey (find it with umbraco_search_entities or umbraco_get_tree_items). mediaTypeAlias can be empty, as the backoffice sends it.",
 			...limitNotes(config.validationLimit),
 		];
+		// Umbraco 19 tells single from multiple by the editor, not by a "multiple" setting
 		if (single) notes.push('Holds one item.');
-		else if (!config.multiple) notes.push('Holds one item: multiple is off.');
 		if (config.filter) notes.push(`Only media of these media types (keys): ${config.filter}.`);
 		return {
 			shape:
