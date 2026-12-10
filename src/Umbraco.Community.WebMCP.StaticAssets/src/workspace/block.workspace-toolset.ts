@@ -6,7 +6,10 @@ import {
 	allowedGridBlockTypes,
 	areaMaxAllowed,
 	blockAndDescendants,
+	blockKeyOf,
+	dataLeftUnused,
 	entriesAt,
+	countBlocks,
 	findBlock,
 	findBlockType,
 	fitColumnSpan,
@@ -205,6 +208,8 @@ export class UmbBlockWebMcpToolset extends UmbControllerBase implements UmbWebMc
 			manager.setSettings(value?.settingsData ?? []);
 			manager.setExposes(value?.expose ?? []);
 			await manager.contentTypesLoaded;
+			// Umbraco 19 fetches the Elements of Library blocks now; one that never arrives is reported as not loaded
+			await manager.whenExternalContentLoaded(signal);
 
 			return await work({
 				editorAlias,
@@ -256,8 +261,22 @@ export class UmbBlockWebMcpToolset extends UmbControllerBase implements UmbWebMc
 			const content = manager.getContentOf(entry.contentKey);
 			const blockType = blockTypes.find((x) => x.contentElementTypeKey === content?.contentTypeKey);
 			const settings = entry.settingsKey ? manager.getSettingsOf(entry.settingsKey) : undefined;
+			const library = entry.isExternalContent
+				? {
+						isExternalContent: true,
+						...(content
+							? {}
+							: {
+									contentLoaded: false,
+									contentNote:
+										'This is a Library block and its Element could not be loaded, so its block type and values are unknown. The Element may be deleted or not accessible to the current user.',
+								}),
+					}
+				: {};
 			return {
-				key: entry.contentKey,
+				key: blockKeyOf(entry),
+				contentKey: entry.contentKey,
+				...library,
 				index,
 				blockType: this.#nameOf(session, content?.contentTypeKey),
 				contentTypeKey: content?.contentTypeKey ?? null,
@@ -349,9 +368,8 @@ export class UmbBlockWebMcpToolset extends UmbControllerBase implements UmbWebMc
 			return null;
 		}
 		if (!session.isGrid) throw new Error('Only Block Grid blocks have areas. Leave out parentKey for a Block List.');
-		if (!findBlock(session.manager.getEntries(), parentKey))
-			throw new Error(`There is no block with key "${parentKey}".`);
-		const contentTypeKey = session.manager.getContentOf(parentKey)?.contentTypeKey;
+		const parent = this.#findBlock(session, parentKey).entry;
+		const contentTypeKey = session.manager.getContentOf(parent.contentKey)?.contentTypeKey;
 		const areas = this.#blockTypes(session).find((x) => x.contentElementTypeKey === contentTypeKey)?.areas ?? [];
 		const name = this.#nameOf(session, contentTypeKey) ?? 'parent';
 		if (!areas.length) throw new Error(`The ${name} block has no areas.`);
@@ -362,6 +380,21 @@ export class UmbBlockWebMcpToolset extends UmbControllerBase implements UmbWebMc
 		}
 		const found = areas.find((x) => x.key === area || x.alias.toLowerCase() === area.toLowerCase());
 		if (!found) throw new Error(`The ${name} block has no area "${area}". Areas: ${aliases}.`);
+		return found;
+	}
+
+	/**
+	 * Finds a block by its block key, or throws. Two entries can share a key when the same Library Element was written
+	 * twice without layout keys (by the API or an import, not the backoffice), and then the key doesn't say which.
+	 */
+	#findBlock(session: UmbBlockEditorSession, key: string) {
+		const found = findBlock(session.manager.getEntries(), key);
+		if (!found) throw new Error(`There is no block with key "${key}".`);
+		if (countBlocks(session.manager.getEntries(), key) > 1) {
+			throw new Error(
+				`More than one block has the key "${key}": the same Library Element placed without layout keys. Saving doesn't change that: remove the extra placements in the backoffice and add them again from the Library, which gives each one a key of its own.`,
+			);
+		}
 		return found;
 	}
 
@@ -387,7 +420,7 @@ export class UmbBlockWebMcpToolset extends UmbControllerBase implements UmbWebMc
 				name: 'umbraco_list_blocks',
 				title: 'List blocks',
 				description:
-					"Lists the blocks in a Block List or Block Grid property of the open document, including unsaved edits: each block's key, block type, values and settings, and in a Block Grid its size and areas with the blocks in them. Also returns the block types that can be added (with their areas) and the minimum and maximum number of blocks. Values are for the culture passed.",
+					"Lists the blocks in a Block List or Block Grid property of the open document, including unsaved edits: each block's key (its identity in the other block tools), content key, block type, values and settings (a Library block says so, with isExternalContent), and in a Block Grid its size and areas with the blocks in them. Also returns the block types that can be added (with their areas) and the minimum and maximum number of blocks. Values are for the culture passed.",
 				annotations: { readOnlyHint: true, untrustedContentHint: true },
 				inputSchema: { type: 'object', properties: PROPERTY_INPUT, required: ['alias'] },
 				outputSchema: BLOCKS_SCHEMA,
@@ -454,14 +487,14 @@ export class UmbBlockWebMcpToolset extends UmbControllerBase implements UmbWebMc
 							const updates = await this.#toValueEntries(session, settings.contentTypeKey, input.settings);
 							settings = { ...settings, values: mergeValues(settings.values, updates) };
 						}
-						const key = created.layout.contentKey;
+						const contentKey = created.layout.contentKey;
 						manager.insert(created.layout, content, settings, {
 							index: input.index ?? -1,
 							parentUnique: parentKey,
 							areaKey: area?.key ?? null,
 						});
 						// The manager exposes the block once it has checked the element type's variance and mandatory languages
-						if (!(await waitUntil(() => manager.getExposes().some((x) => x.contentKey === key), call?.signal))) {
+						if (!(await waitUntil(() => manager.getExposes().some((x) => x.contentKey === contentKey), call?.signal))) {
 							throw new Error('The block was created but not exposed, so it was not added.');
 						}
 						await waitForQuiet(
@@ -474,14 +507,14 @@ export class UmbBlockWebMcpToolset extends UmbControllerBase implements UmbWebMc
 							call?.signal,
 						);
 						await session.write();
-						return { key, ...this.#describe(session) };
+						return { key: blockKeyOf(created.layout), ...this.#describe(session) };
 					}),
 			},
 			{
 				name: 'umbraco_set_block_values',
 				title: 'Set block values',
 				description:
-					'Sets values (and settings) of a block in a Block List or Block Grid property of the open document, by the block key from umbraco_list_blocks. Does not save. Properties not passed keep their values. Each value is in the stored format of its property editor, as for umbraco_set_document_property_value. Exposes the block in the culture passed, as saving it in the block editor does.',
+					'Sets values (and settings) of a block in a Block List or Block Grid property of the open document, by the block key from umbraco_list_blocks. Does not save. Properties not passed keep their values. Each value is in the stored format of its property editor, as for umbraco_set_document_property_value. Exposes the block in the culture passed, as saving it in the block editor does. For a Library block (isExternalContent), only settings can be set: its values belong to an Element in the Library section.',
 				annotations: { untrustedContentHint: true },
 				inputSchema: {
 					type: 'object',
@@ -504,10 +537,16 @@ export class UmbBlockWebMcpToolset extends UmbControllerBase implements UmbWebMc
 					this.#withEditor(input, call?.signal, async (session) => {
 						const { manager } = session;
 						if (!input.values && !input.settings) throw new Error('Pass values, settings or both.');
-						const found = findBlock(manager.getEntries(), input.key);
-						const content = manager.getContentOf(input.key);
-						if (!found || !content) throw new Error(`There is no block with key "${input.key}".`);
-						if (input.values) {
+						const found = this.#findBlock(session, input.key);
+						const external = Boolean(found.entry.isExternalContent);
+						if (external && input.values) {
+							throw new Error(
+								`This is a Library block: its values belong to an Element in the Library, shared by every block that uses it, so they can't be changed here. Edit the Element in the Library section of the backoffice and the change shows in every block that uses it. Its settings are its own: pass settings only to change them.`,
+							);
+						}
+						const content = external ? undefined : manager.getContentOf(found.entry.contentKey);
+						if (!external && !content) throw new Error(`The content of block "${input.key}" is not loaded.`);
+						if (input.values && content) {
 							const updates = await this.#toValueEntries(session, content.contentTypeKey, input.values);
 							manager.setOneContent({
 								...content,
@@ -523,7 +562,8 @@ export class UmbBlockWebMcpToolset extends UmbControllerBase implements UmbWebMc
 								values: mergeValues(settings.values, updates),
 							});
 						}
-						this.#expose(session, input.key, content.contentTypeKey);
+						// A Library block's content is exposed in the Library, not in this property
+						if (content) this.#expose(session, found.entry.contentKey, content.contentTypeKey);
 						await session.write();
 						return this.#describe(session);
 					}),
@@ -532,7 +572,7 @@ export class UmbBlockWebMcpToolset extends UmbControllerBase implements UmbWebMc
 				name: 'umbraco_remove_block',
 				title: 'Remove block',
 				description:
-					'Removes a block, with any blocks in its areas, from a Block List or Block Grid property of the open document, as its Delete action does. Does not save. Returns the blocks that are left.',
+					'Removes a block, with any blocks in its areas, from a Block List or Block Grid property of the open document, as its Delete action does. Only that block goes: a Library Element used by other blocks stays. Does not save. Returns the blocks that are left.',
 				annotations: { untrustedContentHint: true },
 				inputSchema: {
 					type: 'object',
@@ -546,12 +586,15 @@ export class UmbBlockWebMcpToolset extends UmbControllerBase implements UmbWebMc
 				execute: (input: UmbBlockPropertyInput & { key: string }, call?: UmbWebMcpToolCall) =>
 					this.#withEditor(input, call?.signal, async (session) => {
 						const { manager } = session;
+						this.#findBlock(session, input.key);
 						const { layouts, removed } = removeBlock(manager.getEntries(), input.key);
-						const blocks = blockAndDescendants(removed);
+						// Only the removed entry and its descendants go. Their data goes too, unless a block that stays uses it
+						// (a Library block's Element is never ours to delete)
+						const unused = dataLeftUnused(layouts, blockAndDescendants(removed));
 						manager.setEntries(layouts);
-						manager.removeManyContent(blocks.map((x) => x.contentKey));
-						manager.removeManySettings(blocks.flatMap((x) => (x.settingsKey ? [x.settingsKey] : [])));
-						for (const block of blocks) manager.removeExposesOf(block.contentKey);
+						manager.removeManyContent(unused.contentKeys);
+						manager.removeManySettings(unused.settingsKeys);
+						for (const contentKey of unused.contentKeys) manager.removeExposesOf(contentKey);
 						await session.write();
 						return this.#describe(session);
 					}),
@@ -575,16 +618,20 @@ export class UmbBlockWebMcpToolset extends UmbControllerBase implements UmbWebMc
 				execute: (input: UmbBlockPropertyInput & UmbBlockTargetInput & { key: string }, call?: UmbWebMcpToolCall) =>
 					this.#withEditor(input, call?.signal, async (session) => {
 						const { manager } = session;
-						const found = findBlock(manager.getEntries(), input.key);
-						if (!found) throw new Error(`There is no block with key "${input.key}".`);
+						const found = this.#findBlock(session, input.key);
 						const parentKey = input.parentKey ?? null;
-						if (parentKey && blockAndDescendants(found.entry).some((x) => x.contentKey === parentKey)) {
+						if (parentKey && blockAndDescendants(found.entry).some((x) => blockKeyOf(x) === parentKey)) {
 							throw new Error("A block can't be moved into its own areas.");
 						}
 						const area = this.#resolveArea(session, input);
 						let entry = found.entry;
 						if (session.isGrid) {
-							const contentTypeKey = manager.getContentOf(input.key)?.contentTypeKey;
+							const contentTypeKey = manager.getContentOf(entry.contentKey)?.contentTypeKey;
+							if (!contentTypeKey) {
+								throw new Error(
+									`The content of block "${input.key}" is not loaded, so where it may go can't be checked. A Library block whose Element was deleted, or that you can't read, can only be removed.`,
+								);
+							}
 							const blockType = allowedGridBlockTypes(this.#blockTypes(session), area).find(
 								(x) => x.contentElementTypeKey === contentTypeKey,
 							);

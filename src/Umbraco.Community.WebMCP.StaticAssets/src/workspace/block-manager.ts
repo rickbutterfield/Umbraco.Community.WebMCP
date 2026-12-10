@@ -1,4 +1,11 @@
-import { insertBlock, type UmbBlockLayoutEntry } from './block-layout.ts';
+import { waitUntil } from '../utils.ts';
+import {
+	externalContentKeys,
+	hasLayoutKey,
+	insertBlock,
+	withLayoutKeys,
+	type UmbBlockLayoutEntry,
+} from './block-layout.ts';
 import {
 	UmbBlockManagerContext,
 	type UmbBlockDataModel,
@@ -38,14 +45,43 @@ export class UmbWebMcpBlockManager extends UmbBlockManagerContext<
 	UmbWebMcpManagedLayoutEntry,
 	UmbWebMcpBlockOrigin
 > {
+	/** Whether this Umbraco has layout entry keys and Library blocks (19 and later). */
+	static readonly hasLayoutKeys = 'isExternalContentOf' in UmbBlockManagerContext.prototype;
+
+	/**
+	 * The content keys of the Library blocks, nested ones included. Umbraco 19's manager fetches those Elements for
+	 * these keys and ignores content edits to them; its Block List version reads the root only. Umbraco 17 and 18 never
+	 * call it.
+	 */
+	protected override _collectExternalContentKeys(layouts: Array<UmbWebMcpManagedLayoutEntry>): Array<string> {
+		return externalContentKeys(layouts);
+	}
+
+	/**
+	 * Waits for the Elements of Library blocks to arrive. The manager fetches them after the layouts are set, so their
+	 * content isn't there straight away. Returns the content keys still missing after `maxMs`: an Element that was
+	 * deleted, or one the user can't read, never arrives.
+	 */
+	async whenExternalContentLoaded(signal?: AbortSignal, maxMs = 3000): Promise<Array<string>> {
+		const missing = () => externalContentKeys(this.getEntries()).filter((key) => !this.getContentOf(key));
+		await waitUntil(() => missing().length === 0, signal, maxMs);
+		return missing();
+	}
+
 	/** The layout entries. On Umbraco 17 and 18 they have no key. */
 	getEntries(): Array<UmbBlockLayoutEntry> {
 		return this.getLayouts();
 	}
 
-	/** Sets the layout entries. On Umbraco 17 and 18 they have no key, whatever the 19 types say. */
+	/**
+	 * Sets the layout entries. On Umbraco 17 and 18 they have no key, whatever the 19 types say. On 19 the Block Grid
+	 * matches entries by key, but its manager and the server give a key to the root entries only, so every entry gets
+	 * one here, as it would have been created with.
+	 */
 	setEntries(entries: Array<UmbBlockLayoutEntry>) {
-		this.setLayouts(entries as Array<UmbWebMcpManagedLayoutEntry>);
+		this.setLayouts(
+			(UmbWebMcpBlockManager.hasLayoutKeys ? withLayoutKeys(entries) : entries) as Array<UmbWebMcpManagedLayoutEntry>,
+		);
 	}
 
 	async createWithPresets(
@@ -69,15 +105,20 @@ export class UmbWebMcpBlockManager extends UmbBlockManagerContext<
 		settings: UmbBlockDataModel | undefined,
 		originData: UmbWebMcpBlockOrigin,
 	): boolean {
+		// Umbraco 19 matches entries by key, so the entry needs one, whichever way it was created. 17 and 18 have none.
+		const entry =
+			UmbWebMcpBlockManager.hasLayoutKeys && !hasLayoutKey(layoutEntry)
+				? { ...layoutEntry, key: layoutEntry.contentKey }
+				: layoutEntry;
 		this.setEntries(
-			insertBlock(this.getEntries(), layoutEntry, {
+			insertBlock(this.getEntries(), entry, {
 				parentKey: originData.parentUnique,
 				areaKey: originData.areaKey,
 				index: originData.index,
 			}),
 		);
 		// Adds the content and settings, and exposes the block in the current variant (and mandatory languages)
-		this.insertBlockData(layoutEntry as UmbWebMcpManagedLayoutEntry, content, settings, originData);
+		this.insertBlockData(entry as UmbWebMcpManagedLayoutEntry, content, settings, originData);
 		return true;
 	}
 }
