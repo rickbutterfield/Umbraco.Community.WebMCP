@@ -49,6 +49,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 - The fallbacks for `navigator.modelContext` and `unregisterTool`, which Chrome removed in versions 152 and 148.
 
+### Fixed
+
+- `umbraco_get_property_value_shape` said a multiple media picker "Holds one item" when its data type had no
+  `multiple` setting, such as the default Multiple Media Picker. Umbraco 19 no longer reads that setting.
+
 ## [1.0.0-alpha.2] - 2026-10-20
 
 ### Added
