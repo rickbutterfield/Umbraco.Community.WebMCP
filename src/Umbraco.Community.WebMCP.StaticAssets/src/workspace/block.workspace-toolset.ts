@@ -23,7 +23,7 @@ import type { UmbBlockDataModel, UmbBlockDataValueModel, UmbBlockValueType } fro
 import { UMB_BLOCK_GRID_PROPERTY_EDITOR_SCHEMA_ALIAS } from '@umbraco-cms/backoffice/block-grid';
 import { UMB_BLOCK_LIST_PROPERTY_EDITOR_SCHEMA_ALIAS } from '@umbraco-cms/backoffice/block-list';
 import { UmbControllerBase } from '@umbraco-cms/backoffice/class-api';
-import { UmbElementControllerHost, type UmbControllerHost } from '@umbraco-cms/backoffice/controller-api';
+import { UmbControllerHostMixin, type UmbControllerHost } from '@umbraco-cms/backoffice/controller-api';
 import { UmbDataTypeDetailRepository } from '@umbraco-cms/backoffice/data-type';
 import { UMB_DOCUMENT_WORKSPACE_CONTEXT, type UmbDocumentWorkspaceContext } from '@umbraco-cms/backoffice/document';
 import { UmbPropertyEditorConfigCollection } from '@umbraco-cms/backoffice/property-editor';
@@ -91,6 +91,28 @@ const VALUES_INPUT = {
 	},
 	settings: { type: 'object', description: 'Settings values of the block by alias, in the same format.' },
 };
+
+/**
+ * A controller host backed by an element, for the block manager. The backoffice's own `UmbElementControllerHost` was
+ * first exported in Umbraco 17.5, so this is the same thing built from the mixin that 17.0 already has.
+ */
+class UmbWebMcpElementHost extends UmbControllerHostMixin(class {}) {
+	#element?: Element;
+
+	constructor(element: Element) {
+		super();
+		this.#element = element;
+	}
+
+	getHostElement(): Element {
+		return this.#element!;
+	}
+
+	override destroy(): void {
+		super.destroy();
+		this.#element = undefined;
+	}
+}
 
 const isBlockEditor = (editorAlias: string | undefined) =>
 	editorAlias === UMB_BLOCK_LIST_PROPERTY_EDITOR_SCHEMA_ALIAS ||
@@ -163,7 +185,7 @@ export class UmbBlockWebMcpToolset extends UmbControllerBase implements UmbWebMc
 		const element = document.createElement('div');
 		element.hidden = true;
 		this.getHostElement().appendChild(element);
-		const host = new UmbElementControllerHost(element);
+		const host = new UmbWebMcpElementHost(element);
 		host.hostConnected();
 		try {
 			const manager = new UmbWebMcpBlockManager(host);
