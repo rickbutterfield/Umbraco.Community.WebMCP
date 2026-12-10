@@ -11,7 +11,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ### Added
 
 - Umbraco 19 support. The packages now allow `Umbraco.Cms.Infrastructure` up to (not including) 20, and the client
-  builds against `@umbraco-cms/backoffice` 19. One release covers Umbraco 17, 18 and 19.
+  builds against `@umbraco-cms/backoffice` 19. One release covers Umbraco 17, 18 and 19. On 19 the block tools read
+  Block Grid area limits from `validationLimit`, and the modal tools skip the hidden "More" button of tab groups.
 - Block tools handle Umbraco 19 Library blocks: `umbraco_list_blocks` reports `contentKey`, `isExternalContent` and the
   Element's values, `umbraco_set_block_values` sets only a Library block's settings, and removing or moving one
   placement leaves the Element and its other placements alone.
@@ -49,8 +50,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ### Fixed
 
 - The block tools were missing on Umbraco 17.0 to 17.4: their code used backoffice APIs first added in 17.3 and 17.5.
-- Block Grid area limits weren't enforced on Umbraco 19, which moved them to `validationLimit`.
-- The modal tools listed a hidden "More" button that Umbraco 19's tab groups render.
 
 ## [1.0.0-alpha.2] - 2026-10-20
 

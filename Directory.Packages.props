@@ -9,7 +9,7 @@
   </ItemGroup>
   <!-- Umbraco packages -->
   <ItemGroup>
-    <!-- The package supports Umbraco 17, 18 and 19 (tested on 17.0.0, 18.2.1 and 19.0.0) -->
+    <!-- The package supports Umbraco 17, 18 and 19 (tested on 18.2.1 and 19.0.0, checked against 17.0.0's source) -->
     <PackageVersion Include="Umbraco.Cms.Infrastructure" Version="[17.0.0, 20.0.0)" />
   </ItemGroup>
   <!-- Test site: Umbraco 18 by default. Run it on Umbraco 19 with -p:UmbracoMajor=19 -->

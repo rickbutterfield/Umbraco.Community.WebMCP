@@ -133,7 +133,8 @@ current user's permissions still apply. The host decides what to do with them; f
   block says `contentLoaded: false` and has no block type or values. `umbraco_set_block_values` sets only a Library
   block's settings, which are its own; its values are shared, so edit the Element in the Library section. `umbraco_remove_block` and
   `umbraco_move_block` act on that one block only, and removing it leaves the Element and the other blocks that use it
-  alone. On 19, every tool that writes a block property gives each block in it a layout key, nested ones included. Values go in by property alias, each in its property editor's stored format. For a document that varies by
+  alone. On 19, every tool that writes a block property gives each block in it a layout key, nested ones included. If one Element was placed twice without layout keys (by
+  the API or an import), the two blocks share a key and the tools refuse to pick one. Values go in by property alias, each in its property editor's stored format. For a document that varies by
   culture, pass `culture`. In a Block Grid, `parentKey` and `area` (alias or key) put a block in another block's area;
   the tools refuse block types the root or area doesn't allow, more blocks than its maximum, and moving a block into
   its own areas, and size a block to its container as the grid does. Each change returns the blocks afterwards. Blocks
