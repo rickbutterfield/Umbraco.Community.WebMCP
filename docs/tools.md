@@ -112,7 +112,9 @@ current user's permissions still apply. The host decides what to do with them; f
 - **Pick with `umbraco_select_picker_item`, not `umbraco_set_modal_value`.** Pickers keep their selection in their
   tree, so a changed modal value doesn't always reach them: Forms' Move to ignores it and keeps Move disabled. The
   tool selects through the tree's own selection, checks the picker's filter (such as folders only) and returns the
-  selection and buttons. Items inside a collapsed folder can still be picked by their unique.
+  selection and buttons. Items inside a collapsed folder can still be picked by their unique. Some pickers, such as
+  Forms 17.0's Move to, keep the choice themselves and clear the tree's selection; the result then has a `note`, and
+  the buttons show whether the pick took.
 - **Sort with `umbraco_sort_modal_items`, not `umbraco_set_modal_value`.** Sort children (documents and media) keeps
   its order in the table you drag rows in, not in the modal's value, so a changed value is ignored and Sort saves the
   old order. The tool reorders the table as a drag does and marks every item as moved, so the modal's own Sort button

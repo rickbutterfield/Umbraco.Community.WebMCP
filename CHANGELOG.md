@@ -38,6 +38,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - The block tools were missing on Umbraco 17.0 to 17.4: their code used backoffice APIs first added in 17.3 and 17.5.
 - `umbraco_open_entity` with a `unique` opened no workspace on Umbraco 17.0 and 17.1: the path it built left out the
   section.
+- `umbraco_select_picker_item` returned an empty selection, with no explanation, from pickers that keep the choice
+  themselves, such as Forms 17.0's Move to. The result now has a `note` saying so.
 
 ## [1.0.0-alpha.2] - 2026-10-20
 

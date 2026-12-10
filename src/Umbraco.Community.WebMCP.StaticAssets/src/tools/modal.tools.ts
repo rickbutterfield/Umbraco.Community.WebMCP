@@ -148,6 +148,10 @@ export function createModalTools(host: UmbControllerHost): Array<UmbWebMcpTool> 
 						},
 					},
 					multiple: { type: 'boolean' },
+					note: {
+						type: 'string',
+						description: "Set when the picker's tree didn't keep the selection, as when the picker keeps the choice itself.",
+					},
 					shown: {
 						type: 'array',
 						description: 'The tree items the picker has rendered.',
@@ -198,6 +202,8 @@ export function createModalTools(host: UmbControllerHost): Array<UmbWebMcpTool> 
 				else tree.selection.select(item.unique);
 				// The picker updates its value and buttons from the selection events
 				await new Promise((resolve) => setTimeout(resolve, 100));
+				// Some pickers, such as Forms 17.0's Move to, keep the choice themselves and clear the tree's selection
+				const kept = deselect || tree.selection.getSelection().includes(item.unique);
 				return {
 					selection: tree.selection
 						.getSelection()
@@ -206,6 +212,11 @@ export function createModalTools(host: UmbControllerHost): Array<UmbWebMcpTool> 
 					shown: items,
 					value: toPlain(modal.getValue()),
 					buttons: getButtons(element).map(({ id, label, disabled }) => ({ id, label, disabled })),
+					...(kept
+						? {}
+						: {
+								note: "The picker's tree didn't keep the selection. Some pickers keep the choice themselves: check its buttons, such as whether Move is enabled, before clicking one.",
+							}),
 				};
 			},
 		},
