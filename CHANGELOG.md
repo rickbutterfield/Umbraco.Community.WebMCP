@@ -53,6 +53,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 - `umbraco_select_picker_item` returned an empty selection, with no explanation, from a picker that keeps the choice
   itself and clears its tree's selection (as Forms 17.0's Move to does). The result now has a `note` saying so.
+- `umbraco_select_picker_item` failed with "This modal has no tree to pick from" once the document picker browsed
+  into a node that has a collection, such as the starter kit's Blog. It now picks from the collection the picker shows.
 
 ## [1.0.0-alpha.2] - 2026-10-20
 

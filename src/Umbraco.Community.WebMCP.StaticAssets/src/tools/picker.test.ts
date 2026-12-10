@@ -30,6 +30,27 @@ async function renderPicker(context: UmbWebMcpTreeContext, items: Array<any>) {
 }
 
 describe('picker', () => {
+	it('picks from a collection when the picker shows one instead of a tree', async () => {
+		const context = treeContext();
+		const posts = [
+			{ unique: 'p1', entityType: 'document', variants: [{ name: 'First post' }] },
+			{ unique: 'p2', entityType: 'document', variants: [{ name: 'Second post' }] },
+		];
+		const modal = await fixture(html`<div><umb-collection></umb-collection></div>`);
+		(modal as any).modalContext = { key: 'picker' };
+		const selection = { ...context.selection, selectableFilter: (item: any) => item.unique !== 'p2' };
+		(modal.querySelector('umb-collection') as any)._api = { selection, getItems: () => posts };
+
+		const picker = findPicker(modal)!;
+
+		expect(picker.kind).to.equal('collection');
+		expect(picker.tree.selection).to.equal(selection);
+		expect(picker.items).to.deep.equal([
+			{ name: 'First post', unique: 'p1', entityType: 'document', pickable: true },
+			{ name: 'Second post', unique: 'p2', entityType: 'document', pickable: false },
+		]);
+	});
+
 	const root = { name: 'Forms', unique: null, entityType: 'forms-form-root', isFolder: true };
 	const form = { name: 'Contact form', unique: 'a1', entityType: 'forms-form', isFolder: false };
 
