@@ -173,9 +173,9 @@ tools against a package.
 The test site runs Umbraco 19, Umbraco Forms 19 and the starter kit, and needs the .NET 11 SDK. On the other
 branches it runs that branch's Umbraco major.
 
-- **Separate database.** The test site's database is `umbraco/Data/Umbraco19.sqlite.db`; `v18/dev` and `v17/dev` use
-  `Umbraco.sqlite.db`. Umbraco upgrades a database irreversibly and can't open it on an older major afterwards, so
-  switching branches never touches another line's database.
+- **Separate database.** The test site's database is `umbraco/Data/Umbraco19.sqlite.db`; `v18/dev` uses
+  `Umbraco.sqlite.db` and `v17/dev` uses `Umbraco17.sqlite.db`. Umbraco upgrades a database irreversibly and can't open
+  it on an older major afterwards, so switching branches never touches another line's database.
 - **First start.** On a fresh install, the Forms migration can time out waiting for a lock while the starter kit
   publishes its content ("Unattended upgrade failed"). Stop the site and start it again; the second start finishes
   the install.
