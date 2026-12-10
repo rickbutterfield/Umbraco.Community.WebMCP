@@ -269,7 +269,15 @@ export class UmbDocumentWebMcpToolset extends UmbControllerBase implements UmbWe
 			hasUnsavedChanges: workspace.getHasUnpersistedChanges(),
 			documentTypeKey: workspace.getContentTypeUnique() ?? null,
 			variants:
-				workspace.getVariants()?.map(({ culture, segment, name, state }) => ({ culture, segment, name, state })) ?? [],
+				workspace
+					.getVariants()
+					// Umbraco 19 dropped segment from the variant model; 17 and 18 still have it
+					?.map((variant) => ({
+						culture: variant.culture,
+						segment: (variant as { segment?: string | null }).segment ?? null,
+						name: variant.name,
+						state: variant.state,
+					})) ?? [],
 			variantOptions: await this.#getCultureOptions(),
 			properties: properties.map(({ alias, name, variesByCulture, variesBySegment, dataType, validation }) => ({
 				alias,

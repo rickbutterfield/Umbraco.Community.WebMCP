@@ -16,6 +16,8 @@ export interface UmbBlockLayoutArea {
 }
 
 export interface UmbBlockLayoutEntry {
+	/** The layout entry's own key, from Umbraco 19. Umbraco 17 and 18 have none. */
+	key?: string;
 	contentKey: string;
 	settingsKey?: string | null;
 	columnSpan?: number;

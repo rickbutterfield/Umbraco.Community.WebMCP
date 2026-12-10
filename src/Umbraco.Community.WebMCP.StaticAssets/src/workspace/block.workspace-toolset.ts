@@ -18,7 +18,7 @@ import {
 	type UmbBlockGridTypeLike,
 	type UmbBlockLayoutEntry,
 } from './block-layout.ts';
-import { UmbWebMcpBlockManager } from './block-manager.ts';
+import { type UmbWebMcpManagedLayoutEntry, UmbWebMcpBlockManager } from './block-manager.ts';
 import type { UmbBlockDataModel, UmbBlockDataValueModel, UmbBlockValueType } from '@umbraco-cms/backoffice/block';
 import { UMB_BLOCK_GRID_PROPERTY_EDITOR_SCHEMA_ALIAS } from '@umbraco-cms/backoffice/block-grid';
 import { UMB_BLOCK_LIST_PROPERTY_EDITOR_SCHEMA_ALIAS } from '@umbraco-cms/backoffice/block-list';
@@ -193,8 +193,13 @@ export class UmbBlockWebMcpToolset extends UmbControllerBase implements UmbWebMc
 			manager.setEditorConfiguration(config);
 			manager.setBlockTypes(config.getValueByAlias('blocks') ?? []);
 			manager.setVariantId(variant);
-			const value = workspace.getPropertyValue<UmbBlockValueType<UmbBlockLayoutEntry>>(input.alias, propertyVariant);
-			manager.setLayouts(value?.layout?.[editorAlias] ?? []);
+			// The type argument is Umbraco 19's shape; stored layouts from 17 and 18 have no key, so they go in through
+			// setEntries like every other layout the package sets
+			const value = workspace.getPropertyValue<UmbBlockValueType<UmbWebMcpManagedLayoutEntry>>(
+				input.alias,
+				propertyVariant,
+			);
+			manager.setEntries(value?.layout?.[editorAlias] ?? []);
 			manager.setContents(value?.contentData ?? []);
 			manager.setSettings(value?.settingsData ?? []);
 			manager.setExposes(value?.expose ?? []);
@@ -207,7 +212,7 @@ export class UmbBlockWebMcpToolset extends UmbControllerBase implements UmbWebMc
 				config,
 				variant,
 				write: async () => {
-					const layouts = manager.getLayouts();
+					const layouts = manager.getEntries();
 					// The editors store no value at all once the last block is gone
 					const next = layouts.length
 						? {
@@ -287,7 +292,7 @@ export class UmbBlockWebMcpToolset extends UmbControllerBase implements UmbWebMc
 						}
 					: {}),
 			})),
-			blocks: manager.getLayouts().map(describeBlock),
+			blocks: manager.getEntries().map(describeBlock),
 		};
 	}
 
@@ -343,7 +348,7 @@ export class UmbBlockWebMcpToolset extends UmbControllerBase implements UmbWebMc
 			return null;
 		}
 		if (!session.isGrid) throw new Error('Only Block Grid blocks have areas. Leave out parentKey for a Block List.');
-		if (!findBlock(session.manager.getLayouts(), parentKey))
+		if (!findBlock(session.manager.getEntries(), parentKey))
 			throw new Error(`There is no block with key "${parentKey}".`);
 		const contentTypeKey = session.manager.getContentOf(parentKey)?.contentTypeKey;
 		const areas = this.#blockTypes(session).find((x) => x.contentElementTypeKey === contentTypeKey)?.areas ?? [];
@@ -362,7 +367,7 @@ export class UmbBlockWebMcpToolset extends UmbControllerBase implements UmbWebMc
 	/** Throws when the container already holds as many blocks as it allows. */
 	#checkRoom(session: UmbBlockEditorSession, parentKey: string | null, area: UmbBlockGridAreaTypeLike | null) {
 		const max = area ? area.maxAllowed : session.config.getValueByAlias<{ max?: number }>('validationLimit')?.max;
-		const count = entriesAt(session.manager.getLayouts(), parentKey, area?.key ?? null)?.length ?? 0;
+		const count = entriesAt(session.manager.getEntries(), parentKey, area?.key ?? null)?.length ?? 0;
 		if (max && count >= max) {
 			throw new Error(
 				`${area ? `The "${area.alias}" area` : 'This property'} already holds the most blocks it allows (${max}).`,
@@ -433,7 +438,7 @@ export class UmbBlockWebMcpToolset extends UmbControllerBase implements UmbWebMc
 						);
 						this.#checkRoom(session, parentKey, area);
 
-						const created = await manager.createWithPresets(
+						const created = await manager.createBlock(
 							blockType.contentElementTypeKey,
 							session.isGrid ? gridLayoutDefaults(blockType, this.#layoutColumns(session, area)) : {},
 						);
@@ -498,7 +503,7 @@ export class UmbBlockWebMcpToolset extends UmbControllerBase implements UmbWebMc
 					this.#withEditor(input, call?.signal, async (session) => {
 						const { manager } = session;
 						if (!input.values && !input.settings) throw new Error('Pass values, settings or both.');
-						const found = findBlock(manager.getLayouts(), input.key);
+						const found = findBlock(manager.getEntries(), input.key);
 						const content = manager.getContentOf(input.key);
 						if (!found || !content) throw new Error(`There is no block with key "${input.key}".`);
 						if (input.values) {
@@ -540,9 +545,9 @@ export class UmbBlockWebMcpToolset extends UmbControllerBase implements UmbWebMc
 				execute: (input: UmbBlockPropertyInput & { key: string }, call?: UmbWebMcpToolCall) =>
 					this.#withEditor(input, call?.signal, async (session) => {
 						const { manager } = session;
-						const { layouts, removed } = removeBlock(manager.getLayouts(), input.key);
+						const { layouts, removed } = removeBlock(manager.getEntries(), input.key);
 						const blocks = blockAndDescendants(removed);
-						manager.setLayouts(layouts);
+						manager.setEntries(layouts);
 						manager.removeManyContent(blocks.map((x) => x.contentKey));
 						manager.removeManySettings(blocks.flatMap((x) => (x.settingsKey ? [x.settingsKey] : [])));
 						for (const block of blocks) manager.removeExposesOf(block.contentKey);
@@ -569,7 +574,7 @@ export class UmbBlockWebMcpToolset extends UmbControllerBase implements UmbWebMc
 				execute: (input: UmbBlockPropertyInput & UmbBlockTargetInput & { key: string }, call?: UmbWebMcpToolCall) =>
 					this.#withEditor(input, call?.signal, async (session) => {
 						const { manager } = session;
-						const found = findBlock(manager.getLayouts(), input.key);
+						const found = findBlock(manager.getEntries(), input.key);
 						if (!found) throw new Error(`There is no block with key "${input.key}".`);
 						const parentKey = input.parentKey ?? null;
 						if (parentKey && blockAndDescendants(found.entry).some((x) => x.contentKey === parentKey)) {
@@ -595,8 +600,8 @@ export class UmbBlockWebMcpToolset extends UmbControllerBase implements UmbWebMc
 						if (found.parentKey !== parentKey || found.areaKey !== (area?.key ?? null)) {
 							this.#checkRoom(session, parentKey, area);
 						}
-						const { layouts } = removeBlock(manager.getLayouts(), input.key);
-						manager.setLayouts(
+						const { layouts } = removeBlock(manager.getEntries(), input.key);
+						manager.setEntries(
 							insertBlock(layouts, entry, { parentKey, areaKey: area?.key ?? null, index: input.index ?? -1 }),
 						);
 						await session.write();

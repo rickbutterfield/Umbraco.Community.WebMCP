@@ -7,6 +7,19 @@ import {
 } from '@umbraco-cms/backoffice/block';
 import type { UmbBlockTypeBaseModel } from '@umbraco-cms/backoffice/block-type';
 
+/**
+ * A layout entry as Umbraco 19's block manager types it, with a key. Umbraco 17 and 18 have no key at runtime, so the
+ * package works with `UmbBlockLayoutEntry`, where it's optional, and only this class converts between the two.
+ */
+export type UmbWebMcpManagedLayoutEntry = UmbBlockLayoutEntry & { key: string };
+
+/** A block the manager created, not yet inserted. Its layout entry has a key on Umbraco 19 only. */
+export interface UmbWebMcpCreatedBlock {
+	layout: UmbBlockLayoutEntry;
+	content: UmbBlockDataModel;
+	settings?: UmbBlockDataModel;
+}
+
 /** Where to insert a block: at an index of the root, or of an area of a Block Grid block. */
 export interface UmbWebMcpBlockOrigin extends UmbBlockWorkspaceOriginData {
 	index: number;
@@ -22,14 +35,32 @@ export interface UmbWebMcpBlockOrigin extends UmbBlockWorkspaceOriginData {
  */
 export class UmbWebMcpBlockManager extends UmbBlockManagerContext<
 	UmbBlockTypeBaseModel,
-	UmbBlockLayoutEntry,
+	UmbWebMcpManagedLayoutEntry,
 	UmbWebMcpBlockOrigin
 > {
+	/** The layout entries. On Umbraco 17 and 18 they have no key. */
+	getEntries(): Array<UmbBlockLayoutEntry> {
+		return this.getLayouts();
+	}
+
+	/** Sets the layout entries. On Umbraco 17 and 18 they have no key, whatever the 19 types say. */
+	setEntries(entries: Array<UmbBlockLayoutEntry>) {
+		this.setLayouts(entries as Array<UmbWebMcpManagedLayoutEntry>);
+	}
+
 	async createWithPresets(
 		contentElementTypeKey: string,
-		partialLayoutEntry?: Omit<UmbBlockLayoutEntry, 'contentKey'>,
-	): Promise<UmbBlockDataObjectModel<UmbBlockLayoutEntry> | undefined> {
+		partialLayoutEntry?: Omit<UmbBlockLayoutEntry, 'contentKey' | 'key'>,
+	): Promise<UmbBlockDataObjectModel<UmbWebMcpManagedLayoutEntry> | undefined> {
 		return this._createBlockData(contentElementTypeKey, partialLayoutEntry);
+	}
+
+	/** Creates a block with the element type's presets, as `createWithPresets`, typed as the package reads it. */
+	createBlock(
+		contentElementTypeKey: string,
+		partialLayoutEntry?: Omit<UmbBlockLayoutEntry, 'contentKey' | 'key'>,
+	): Promise<UmbWebMcpCreatedBlock | undefined> {
+		return this.createWithPresets(contentElementTypeKey, partialLayoutEntry);
 	}
 
 	insert(
@@ -38,15 +69,15 @@ export class UmbWebMcpBlockManager extends UmbBlockManagerContext<
 		settings: UmbBlockDataModel | undefined,
 		originData: UmbWebMcpBlockOrigin,
 	): boolean {
-		this.setLayouts(
-			insertBlock(this.getLayouts(), layoutEntry, {
+		this.setEntries(
+			insertBlock(this.getEntries(), layoutEntry, {
 				parentKey: originData.parentUnique,
 				areaKey: originData.areaKey,
 				index: originData.index,
 			}),
 		);
 		// Adds the content and settings, and exposes the block in the current variant (and mandatory languages)
-		this.insertBlockData(layoutEntry, content, settings, originData);
+		this.insertBlockData(layoutEntry as UmbWebMcpManagedLayoutEntry, content, settings, originData);
 		return true;
 	}
 }
