@@ -117,14 +117,15 @@ const newGuid = () => crypto.randomUUID();
 
 const BLOCK_DATA_SHAPE =
 	'{ key: string; contentTypeKey: string; values: Array<{ alias: string; editorAlias: string; culture: string | null; segment: string | null; value: unknown }> }';
-const BLOCK_EXPOSE_SHAPE = '{ contentKey: string; culture: string | null; segment: string | null }';
+const BLOCK_EXPOSE_SHAPE = '{ contentKey: string; culture: string | null }';
 const blockValueShape = (layoutAlias: string, layoutEntry: string) =>
 	`{ layout: { "${layoutAlias}": Array<${layoutEntry}> }; contentData: Array<${BLOCK_DATA_SHAPE}>; settingsData: Array<${BLOCK_DATA_SHAPE}>; expose: Array<${BLOCK_EXPOSE_SHAPE}> }`;
 
 const BLOCK_NOTES = [
 	'Each layout entry points to a contentData item by contentKey, and to a settingsData item by settingsKey when the block type has settings. Use a new GUID for each key.',
+	'Give every layout entry a key, area entries in a block grid included: Umbraco 19 identifies a layout entry by it, and the grid matches area entries by it. Use the same GUID as contentKey for a new block, as the backoffice does. Umbraco 17 and 18 ignore key.',
 	"contentTypeKey is the block type's contentElementTypeKey (settingsElementTypeKey for settings). values holds one entry per element type property, with the property's editorAlias, each value in that editor's stored format: pass a property's dataTypeKey to this tool to get it.",
-	'Add an expose entry for each block content, in each variant it appears in; culture and segment are null unless the element type varies by them. Blocks without one are left out of the published content.',
+	'Add an expose entry for each block content, in each variant it appears in; culture is null unless the element type varies by culture. Blocks without one are left out of the published content.',
 ];
 
 interface UmbWebMcpBlockConfig {
@@ -140,18 +141,23 @@ function getBlocks(config: Record<string, unknown>): Array<UmbWebMcpBlockConfig>
 	return Array.isArray(config.blocks) ? (config.blocks as Array<UmbWebMcpBlockConfig>) : [];
 }
 
-/** Notes for a { min, max } validation limit, as block editors and the media picker configure it. */
-function limitNotes(limit: unknown, items = 'items') {
-	const { min, max } = (limit ?? {}) as { min?: number | null; max?: number | null };
-	const notes: Array<string> = [];
-	if (typeof min === 'number' && min > 0) notes.push(`Minimum ${items}: ${min}.`);
-	if (typeof max === 'number' && max > 0) notes.push(`Maximum ${items}: ${max}.`);
-	return notes;
+/**
+ * Reads a minimum and maximum setting. Umbraco 19 holds them as one { min, max } object under `key`; 17 and 18 hold
+ * them as two settings, `oldMin` and `oldMax`. The new key wins, so a data type migrated to 19 is read right.
+ */
+function readRange(config: Record<string, unknown>, key: string, oldMin: string, oldMax: string) {
+	const range = config[key];
+	if (range && typeof range === 'object') return range as { min?: unknown; max?: unknown };
+	return { min: config[oldMin], max: config[oldMax] };
 }
 
-/** Notes for numeric minimum and maximum settings, such as minNumber and maxNumber. */
-function minMaxNotes(min: unknown, max: unknown, items = 'items') {
-	return limitNotes({ min: Number(min) || null, max: Number(max) || null }, items);
+/** Notes for a { min, max } validation limit, such as the validationLimit of block editors and pickers. */
+function limitNotes(limit: unknown, items = 'items') {
+	const { min, max } = (limit ?? {}) as { min?: unknown; max?: unknown };
+	const notes: Array<string> = [];
+	if (Number(min) > 0) notes.push(`Minimum ${items}: ${Number(min)}.`);
+	if (Number(max) > 0) notes.push(`Maximum ${items}: ${Number(max)}.`);
+	return notes;
 }
 
 /**
@@ -197,7 +203,12 @@ function blockExample(
 	return {
 		layout: {
 			[layoutAlias]: [
-				{ contentKey: content.key, ...(settings ? { settingsKey: settings.key } : {}), ...layoutExtra(block) },
+				{
+					key: content.key,
+					contentKey: content.key,
+					...(settings ? { settingsKey: settings.key } : {}),
+					...layoutExtra(block),
+				},
 			],
 		},
 		contentData: [content],
@@ -206,7 +217,6 @@ function blockExample(
 			{
 				contentKey: content.key,
 				culture: elementType?.variesByCulture ? (context.culture ?? null) : null,
-				segment: elementType?.variesBySegment ? (context.segment ?? null) : null,
 			},
 		],
 	};
@@ -241,7 +251,7 @@ const DESCRIBERS: Record<string, UmbWebMcpShapeDescriber> = {
 	'Umbraco.RichText': ({ config }) => {
 		const hasBlocks = getBlocks(config).length > 0;
 		return {
-			shape: `{ markup: string; blocks?: ${blockValueShape('Umbraco.RichText', '{ contentKey: string; settingsKey?: string | null }')} }`,
+			shape: `{ markup: string; blocks?: ${blockValueShape('Umbraco.RichText', '{ key: string; contentKey: string; settingsKey?: string | null }')} }`,
 			example: {
 				markup: '<p>Some <strong>rich</strong> text.</p>',
 				blocks: { layout: {}, contentData: [], settingsData: [], expose: [] },
@@ -258,20 +268,9 @@ const DESCRIBERS: Record<string, UmbWebMcpShapeDescriber> = {
 		};
 	},
 
-	'Umbraco.MediaPicker3': ({ config, newKey }) => {
-		const notes = [
-			"Each entry has a new GUID as key and the media item's key as mediaKey (find it with umbraco_search_entities or umbraco_get_tree_items). mediaTypeAlias can be empty, as the backoffice sends it.",
-			...limitNotes(config.validationLimit),
-		];
-		if (!config.multiple) notes.push('Holds one item: multiple is off.');
-		if (config.filter) notes.push(`Only media of these media types (keys): ${config.filter}.`);
-		return {
-			shape:
-				'Array<{ key: string; mediaKey: string; mediaTypeAlias: string; focalPoint: { left: number; top: number } | null; crops: Array<{ alias: string; width: number; height: number; coordinates?: { x1: number; x2: number; y1: number; y2: number } }> }>',
-			example: [{ key: newKey(), mediaKey: '<media key>', mediaTypeAlias: '', focalPoint: null, crops: [] }],
-			notes,
-		};
-	},
+	'Umbraco.MediaPicker3': mediaPickerDescriber(false),
+	// Stores the same array of entries as the media picker, with one item at most.
+	'Umbraco.MediaPicker.Single': mediaPickerDescriber(true),
 
 	'Umbraco.ContentPicker': () => ({
 		shape: 'string',
@@ -284,7 +283,7 @@ const DESCRIBERS: Record<string, UmbWebMcpShapeDescriber> = {
 		const type = { media: 'media', member: 'member' }[startNode.type ?? ''] ?? 'document';
 		const notes = [
 			`type is "${type}" for this data type, and unique is the picked item's key.`,
-			...minMaxNotes(config.minNumber, config.maxNumber),
+			...limitNotes(readRange(config, 'validationLimit', 'minNumber', 'maxNumber')),
 		];
 		if (startNode.id) notes.push(`Items come from under the ${type} with key ${startNode.id}.`);
 		if (config.filter) notes.push(`Only items of these types (keys): ${config.filter}.`);
@@ -295,28 +294,35 @@ const DESCRIBERS: Record<string, UmbWebMcpShapeDescriber> = {
 		};
 	},
 
-	'Umbraco.MultiUrlPicker': ({ config }) => ({
-		shape:
-			'Array<{ name?: string | null; type: "document" | "media" | "external"; unique?: string | null; url?: string | null; queryString?: string | null; target?: string | null }>',
-		example: [
-			{
-				name: 'Umbraco',
-				type: 'external',
-				unique: null,
-				url: 'https://umbraco.com',
-				queryString: null,
-				target: '_blank',
-			},
-			{ name: 'About us', type: 'document', unique: '<document key>', url: null, queryString: null, target: null },
-		],
+	'Umbraco.MultiUrlPicker': urlPickerDescriber(false),
+	// Stores the same array of links as the multi URL picker, with one link at most.
+	'Umbraco.UrlPicker.Single': urlPickerDescriber(true),
+
+	// Stored as an array of document keys, not the { type, unique } entries of the multinode tree picker.
+	'Umbraco.DocumentPicker.Multiple': ({ config }) => ({
+		shape: 'Array<string>',
+		example: ['<document key>'],
 		notes: [
-			'External links set url; document and media links set unique to the item\'s key. queryString starts with ? or #. target is "_blank" to open in a new window.',
-			...minMaxNotes(config.minNumber, config.maxNumber, 'links'),
+			"The picked documents' keys (GUIDs), from umbraco_search_entities or umbraco_get_tree_items.",
+			...limitNotes(config.validationLimit, 'documents'),
+			...(config.allowedContentTypes
+				? [`Only documents of these document types (keys): ${config.allowedContentTypes}.`]
+				: []),
+		],
+	}),
+
+	'Umbraco.MemberPicker.Multiple': ({ config }) => ({
+		shape: 'Array<string>',
+		example: ['<member key>'],
+		notes: [
+			"The picked members' keys (GUIDs), from umbraco_search_entities or umbraco_get_tree_items.",
+			...limitNotes(config.validationLimit, 'members'),
+			...(config.filter ? [`Only members of these member types (keys): ${config.filter}.`] : []),
 		],
 	}),
 
 	'Umbraco.BlockList': (context) => ({
-		shape: blockValueShape('Umbraco.BlockList', '{ contentKey: string; settingsKey?: string | null }'),
+		shape: blockValueShape('Umbraco.BlockList', '{ key: string; contentKey: string; settingsKey?: string | null }'),
 		example: blockExample(context, 'Umbraco.BlockList'),
 		notes: [...BLOCK_NOTES, ...limitNotes(context.config.validationLimit, 'blocks')],
 	}),
@@ -326,7 +332,7 @@ const DESCRIBERS: Record<string, UmbWebMcpShapeDescriber> = {
 		return {
 			shape: blockValueShape(
 				'Umbraco.BlockGrid',
-				'{ contentKey: string; settingsKey?: string | null; columnSpan: number; rowSpan: number; areas: Array<{ key: string; items: Array<LayoutEntry> }> }',
+				'{ key: string; contentKey: string; settingsKey?: string | null; columnSpan: number; rowSpan: number; areas: Array<{ key: string; items: Array<LayoutEntry> }> }',
 			),
 			example: blockExample(context, 'Umbraco.BlockGrid', (block) => ({
 				columnSpan: columns,
@@ -343,7 +349,7 @@ const DESCRIBERS: Record<string, UmbWebMcpShapeDescriber> = {
 	},
 
 	'Umbraco.SingleBlock': (context) => ({
-		shape: blockValueShape('Umbraco.SingleBlock', '{ contentKey: string; settingsKey?: string | null }'),
+		shape: blockValueShape('Umbraco.SingleBlock', '{ key: string; contentKey: string; settingsKey?: string | null }'),
 		example: blockExample(context, 'Umbraco.SingleBlock'),
 		notes: [...BLOCK_NOTES, 'Holds one block.'],
 	}),
@@ -388,24 +394,29 @@ const DESCRIBERS: Record<string, UmbWebMcpShapeDescriber> = {
 
 	'Umbraco.Integer': ({ config }) => ({
 		shape: 'number',
-		example: Number(config.min) || 1,
+		example: Number(readRange(config, 'validationRange', 'min', 'max').min) || 1,
 		notes: ['A whole number.', ...numberRangeNotes(config)],
 	}),
 
 	'Umbraco.Decimal': ({ config }) => ({
 		shape: 'number',
-		example: Number(config.min) || 1.5,
+		example: Number(readRange(config, 'validationRange', 'min', 'max').min) || 1.5,
 		notes: numberRangeNotes(config),
 	}),
 
-	'Umbraco.Slider': ({ config }) => ({
-		shape: '{ from: number; to: number }',
-		example: {
-			from: Number(config.minVal) || 0,
-			to: config.enableRange ? Number(config.maxVal) || 100 : Number(config.minVal) || 0,
-		},
-		notes: [config.enableRange ? 'A range from from to to.' : 'from and to are the same: enableRange is off.'],
-	}),
+	// 17 and 18 have one slider with an enableRange setting; 19 splits it into this and Umbraco.Slider.Range.
+	'Umbraco.Slider': sliderDescriber(),
+	'Umbraco.Slider.Range': sliderDescriber(true),
+
+	'Umbraco.DropDown.Single': ({ config }) => {
+		const allowed = choiceValues(config);
+		return {
+			shape: 'Array<string>',
+			example: allowed.slice(0, 1),
+			notes: ['An array with one of allowedValues: this editor holds one value.'],
+			allowedValues: allowed,
+		};
+	},
 
 	'Umbraco.DateTime': ({ config }) => {
 		const format = String(config.format ?? 'YYYY-MM-DD HH:mm:ss');
@@ -468,7 +479,7 @@ const DESCRIBERS: Record<string, UmbWebMcpShapeDescriber> = {
 	'Umbraco.MultipleTextstring': ({ config }) => ({
 		shape: 'Array<string>',
 		example: ['First', 'Second'],
-		notes: minMaxNotes(config.min, config.max),
+		notes: limitNotes(readRange(config, 'validationLimit', 'min', 'max')),
 	}),
 
 	'Umbraco.UploadField': ({ config }) => ({
@@ -481,12 +492,99 @@ const DESCRIBERS: Record<string, UmbWebMcpShapeDescriber> = {
 				: []),
 		],
 	}),
+
+	// Read-only editors, one per type of value: the backoffice shows a value it computes and ignores what is set.
+	...Object.fromEntries(
+		[
+			'Umbraco.Label.Text',
+			'Umbraco.Label.Integer',
+			'Umbraco.Label.BigInt',
+			'Umbraco.Label.Decimal',
+			'Umbraco.Label.DateTime',
+			'Umbraco.Label.Time',
+		].map((alias) => [alias, labelDescriber]),
+	),
 };
 
+function labelDescriber() {
+	return { shape: 'string | null', example: null, notes: ['Read-only: any value set is ignored, so leave it out.'] };
+}
+
 function numberRangeNotes(config: Record<string, unknown>) {
+	const { min, max } = readRange(config, 'validationRange', 'min', 'max');
 	const notes: Array<string> = [];
-	if (config.min !== undefined && config.min !== null && config.min !== '') notes.push(`At least ${config.min}.`);
-	if (config.max !== undefined && config.max !== null && config.max !== '') notes.push(`At most ${config.max}.`);
+	if (min !== undefined && min !== null && min !== '') notes.push(`At least ${min}.`);
+	if (max !== undefined && max !== null && max !== '') notes.push(`At most ${max}.`);
 	if (Number(config.step) > 0) notes.push(`In steps of ${config.step}.`);
 	return notes;
+}
+
+/** A media picker, or a single media picker, which stores the same entries. */
+function mediaPickerDescriber(single: boolean): UmbWebMcpShapeDescriber {
+	return ({ config, newKey }) => {
+		const notes = [
+			"Each entry has a new GUID as key and the media item's key as mediaKey (find it with umbraco_search_entities or umbraco_get_tree_items). mediaTypeAlias can be empty, as the backoffice sends it.",
+			...limitNotes(config.validationLimit),
+		];
+		if (single) notes.push('Holds one item.');
+		else if (!config.multiple) notes.push('Holds one item: multiple is off.');
+		if (config.filter) notes.push(`Only media of these media types (keys): ${config.filter}.`);
+		return {
+			shape:
+				'Array<{ key: string; mediaKey: string; mediaTypeAlias: string; focalPoint: { left: number; top: number } | null; crops: Array<{ alias: string; width: number; height: number; coordinates?: { x1: number; x2: number; y1: number; y2: number } }> }>',
+			example: [{ key: newKey(), mediaKey: '<media key>', mediaTypeAlias: '', focalPoint: null, crops: [] }],
+			notes,
+		};
+	};
+}
+
+/** A multi URL picker, or a single URL picker, which stores the same links. */
+function urlPickerDescriber(single: boolean): UmbWebMcpShapeDescriber {
+	const external = {
+		name: 'Umbraco',
+		type: 'external',
+		unique: null,
+		url: 'https://umbraco.com',
+		queryString: null,
+		target: '_blank',
+	};
+	const document = {
+		name: 'About us',
+		type: 'document',
+		unique: '<document key>',
+		url: null,
+		queryString: null,
+		target: null,
+	};
+	return ({ config }) => ({
+		shape:
+			'Array<{ name?: string | null; type: "document" | "media" | "external"; unique?: string | null; url?: string | null; queryString?: string | null; target?: string | null }>',
+		example: single ? [external] : [external, document],
+		notes: [
+			'External links set url; document and media links set unique to the item\'s key. queryString starts with ? or #. target is "_blank" to open in a new window.',
+			...(single
+				? ['Holds one link.']
+				: limitNotes(readRange(config, 'validationLimit', 'minNumber', 'maxNumber'), 'links')),
+		],
+	});
+}
+
+/**
+ * A slider. `isRange` is true for the range slider; left out, it comes from the enableRange setting that Umbraco 17 and
+ * 18 have on the one slider they have.
+ */
+function sliderDescriber(isRange?: boolean): UmbWebMcpShapeDescriber {
+	return ({ config }) => {
+		const range = isRange ?? Boolean(config.enableRange);
+		const { min, max } = readRange(config, 'validationRange', 'minVal', 'maxVal');
+		const from = Number(min) || 0;
+		return {
+			shape: '{ from: number; to: number }',
+			example: { from, to: range ? Number(max) || 100 : from },
+			notes: [
+				range ? 'A range from from to to.' : 'from and to are the same: this slider holds one value.',
+				...numberRangeNotes({ validationRange: { min, max }, step: config.step }),
+			],
+		};
+	};
 }
