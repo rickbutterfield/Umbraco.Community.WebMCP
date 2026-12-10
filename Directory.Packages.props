@@ -9,17 +9,11 @@
   </ItemGroup>
   <!-- Umbraco packages -->
   <ItemGroup>
-    <!-- The package supports Umbraco 17, 18 and 19 (tested on 18.2.1 and 19.0.0, checked against 17.0.0's source) -->
-    <PackageVersion Include="Umbraco.Cms.Infrastructure" Version="[17.0.0, 20.0.0)" />
+    <!-- This line supports Umbraco 19; v18/dev and v17/dev carry 18 and 17 -->
+    <PackageVersion Include="Umbraco.Cms.Infrastructure" Version="[19.0.0, 20.0.0)" />
   </ItemGroup>
-  <!-- Test site: Umbraco 18 by default. Run it on Umbraco 19 with -p:UmbracoMajor=19 -->
-  <ItemGroup Condition="'$(UmbracoMajor)' != '19'">
-    <PackageVersion Include="Umbraco.Cms" Version="18.2.1" />
-    <PackageVersion Include="Umbraco.Cms.DevelopmentMode.Backoffice" Version="18.2.1" />
-    <PackageVersion Include="Umbraco.TheStarterKit" Version="18.0.0" />
-    <PackageVersion Include="Umbraco.Forms" Version="18.2.1" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(UmbracoMajor)' == '19'">
+  <!-- Test site -->
+  <ItemGroup>
     <PackageVersion Include="Umbraco.Cms" Version="19.0.0" />
     <PackageVersion Include="Umbraco.Cms.DevelopmentMode.Backoffice" Version="19.0.0" />
     <PackageVersion Include="Umbraco.TheStarterKit" Version="19.0.0" />

@@ -2,7 +2,7 @@ name: Build
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'v*/dev']
   pull_request:
   workflow_dispatch:
   # release.yml runs this build, then publishes the packages it uploads

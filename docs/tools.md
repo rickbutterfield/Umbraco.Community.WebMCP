@@ -125,9 +125,8 @@ current user's permissions still apply. The host decides what to do with them; f
   tool returns the element type keys or Block Grid area keys a new block needs. The block tools load the property into
   the backoffice's own block manager, so a new block gets the property editors' default values, its settings and its
   `expose` entries, then they write the value back to the document. They work whichever tab the property is on,
-  without its editor on screen. Blocks are identified by their `key` from `umbraco_list_blocks`: the block's own layout key on
-  Umbraco 19, the content key on 17 and 18, where the two are the same value. A block also reports its `contentKey`.
-  On 19 a **Library block** (`isExternalContent: true`) uses an Element from the Library section, and the same Element
+  without its editor on screen. Blocks are identified by their `key` from `umbraco_list_blocks`: the block's own layout key. A
+  block also reports its `contentKey`. A **Library block** (`isExternalContent: true`) uses an Element from the Library section, and the same Element
   can sit in several blocks. `umbraco_list_blocks` gives its block type and values once the backoffice has loaded the
   Element, waiting up to three seconds for it; if it hasn't (the Element was deleted, or the user can't read it), the
   block says `contentLoaded: false` and has no block type or values. `umbraco_set_block_values` sets only a Library

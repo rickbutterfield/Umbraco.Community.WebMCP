@@ -10,17 +10,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Added
 
-- Umbraco 19 support. The packages now allow `Umbraco.Cms.Infrastructure` up to (not including) 20, and the client
-  builds against `@umbraco-cms/backoffice` 19. One release covers Umbraco 17, 18 and 19. On 19 the block tools read
-  Block Grid area limits from `validationLimit`, and the modal tools skip the hidden "More" button of tab groups.
+- Umbraco 19 support, on .NET 11. The packages need `Umbraco.Cms.Infrastructure` 19 (`[19.0.0, 20.0.0)`), and the
+  client builds against `@umbraco-cms/backoffice` 19. The block tools read Block Grid area limits from
+  `validationLimit`, and the modal tools skip the hidden "More" button of tab groups.
 - Block tools handle Umbraco 19 Library blocks: `umbraco_list_blocks` reports `contentKey`, `isExternalContent` and the
   Element's values, `umbraco_set_block_values` sets only a Library block's settings, and removing or moving one
   placement leaves the Element and its other placements alone.
 - `umbraco_get_property_value_shape` describes Umbraco 19's renamed limit settings (`validationRange`,
   `validationLimit`) and its new editors (single media, URL and dropdown pickers, range slider, multiple document and
   member pickers, typed labels). Its block examples give each layout entry a `key`.
-- The test site runs on Umbraco 19 with `-p:UmbracoMajor=19`, on a database of its own. See the README.
-
 - Every tool registers an `outputSchema` (Chrome 159+), so agents know what it returns; `umbraco_get_tool_description`
   returns it too. Toolset tools can declare one as well.
 - Agents are asked to wait while tools are still registering, through `document.modelContext.waitForToolsUntil`
@@ -31,10 +29,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Changed
 
-- **Breaking:** on Umbraco 19, the block tools identify a block by its layout entry's own key, not its content key.
-  On 17 and 18 the two are the same value.
+- **Breaking:** the package's major version now matches the Umbraco major it supports, with one branch per major:
+  19.x supports Umbraco 19 only. `1.0.0-alpha.1` and `1.0.0-alpha.2` supported Umbraco 17 and 18; use 18.x or 17.x
+  for those from now on. See "Versions" in the README.
+- **Breaking:** the block tools identify a block by its layout entry's own key, which Umbraco 19 adds, not its content
+  key.
 - **Breaking:** `umbraco_set_document_name` takes a culture only, not a segment. Umbraco 19 throws for a segment's
   name.
+- The test site runs Umbraco 19 and Umbraco Forms 19, on its own database file (`Umbraco19.sqlite.db`).
 - `umbraco_search_entities` says that results can be missing while the search index builds, after startup or an
   upgrade.
 - Tools return their results to WebMCP as values, which WebMCP serialises, instead of as JSON strings. Scripts calling
@@ -46,10 +48,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ### Removed
 
 - The fallbacks for `navigator.modelContext` and `unregisterTool`, which Chrome removed in versions 152 and 148.
-
-### Fixed
-
-- The block tools were missing on Umbraco 17.0 to 17.4: their code used backoffice APIs first added in 17.3 and 17.5.
 
 ## [1.0.0-alpha.2] - 2026-10-20
 

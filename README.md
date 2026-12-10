@@ -1,12 +1,24 @@
 # Umbraco.Community.WebMCP (spike)
 
-Development-only [WebMCP](https://developer.chrome.com/docs/ai/webmcp) tools for the Umbraco 17, 18 and 19 backoffice. Once
-you're logged in, the backoffice registers tools that an agent can call directly to navigate and arrange backoffice
+Development-only [WebMCP](https://developer.chrome.com/docs/ai/webmcp) tools for the Umbraco backoffice. Once you're logged
+in, the backoffice registers tools that an agent can call directly to navigate and arrange backoffice
 state: sections, trees, workspaces, entity actions, create options and modals. No snapshot-and-click is needed. The
 tools are registered with WebMCP (`document.modelContext`), for agents and for scripted tests.
 
 The tools are for **arranging and inspecting** backoffice state. They don't replace UI testing, because a tool call
 skips the buttons, modals and routing a user would go through.
+
+## Versions
+
+The package's major version matches the Umbraco major it supports, and each major has its own branch:
+
+| Umbraco | Package | Branch |
+|---|---|---|
+| 19 | 19.x | `main` |
+| 18 | 18.x | `v18/dev` |
+| 17 | 17.x | `v17/dev` |
+
+Releases before this split, `1.0.0-alpha.1` and `1.0.0-alpha.2`, support Umbraco 17 and 18.
 
 ## Benchmarks
 
@@ -158,34 +170,17 @@ Open https://localhost:44311/umbraco. Use HTTPS, because the backoffice refuses 
 unattended, with the dev-only admin set in `appsettings.Development.json`. It also includes Umbraco Forms, to try the
 tools against a package.
 
-The test site runs Umbraco 18; to run it on Umbraco 19, see below. To try Umbraco 17, change the test site's versions in `Directory.Packages.props`
-(`Umbraco.Cms`, `Umbraco.Cms.DevelopmentMode.Backoffice`, `Umbraco.TheStarterKit` and `Umbraco.Forms`) and start from
-a fresh database, because Umbraco can't downgrade one. The tools were checked on Umbraco 17.0.0 with Forms 17.0.0.
+The test site runs Umbraco 19, Umbraco Forms 19 and the starter kit, and needs the .NET 11 SDK. On the other
+branches it runs that branch's Umbraco major.
 
-### Run the test site on Umbraco 19
-
-Add `-p:UmbracoMajor=19` to build or run the test site on Umbraco 19. It switches `Umbraco.Cms`, Umbraco Forms and
-the starter kit to 19.0.0 and the test site to `net11.0`. The package itself stays on `net10.0`.
-
-```bash
-cd ~   # any folder outside the repository, see below
-dotnet run --project <path to repository>/examples/Umbraco.Community.WebMCP.TestSite --launch-profile Umbraco.Web.UI -p:UmbracoMajor=19
-```
-
-- **Separate database.** Umbraco 19 upgrades a database irreversibly, and Umbraco 18 can't open it afterwards. With the
-  switch on, the test site uses `umbraco/Data/Umbraco19.sqlite.db` instead of `Umbraco.sqlite.db`, so a 19 run never
-  touches the 18 database.
-- **SDK.** Umbraco 19 needs the .NET 11 SDK. `global.json` pins SDK 10, so `dotnet` inside the repository can't pick
-  it. Run the command from a folder outside the repository, where `dotnet` uses the newest SDK installed. Without the
-  switch, nothing changes and SDK 10 builds the site.
+- **Separate database.** The test site's database is `umbraco/Data/Umbraco19.sqlite.db`; `v18/dev` and `v17/dev` use
+  `Umbraco.sqlite.db`. Umbraco upgrades a database irreversibly and can't open it on an older major afterwards, so
+  switching branches never touches another line's database.
 - **First start.** On a fresh install, the Forms migration can time out waiting for a lock while the starter kit
   publishes its content ("Unattended upgrade failed"). Stop the site and start it again; the second start finishes
   the install.
 - **Views.** On a fresh install, the starter kit rewrites the files in the test site's `Views/` folder. Don't commit
   those changes.
-- **Benchmarks.** `benchmarks/package.json` pins `@umbraco-cms/acceptance-test-helpers` 18.2.1, which can't log in to
-  Umbraco 19, and 19.0.0 can't log in to Umbraco 18. For a 19 run, install the 19 helpers without saving them:
-  `npm install --no-save @umbraco-cms/acceptance-test-helpers@19.0.0`. `npm ci` brings the 18 helpers back.
 
 The compiled client in `src/Umbraco.Community.WebMCP.StaticAssets/wwwroot` is not committed, so build it before running or
 packing. Use `npm run watch-client` while working on the client, and `npm run test-client` to run the front-end tests.
