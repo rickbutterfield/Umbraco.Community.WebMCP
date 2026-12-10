@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test';
-import { AliasHelper, ConstantHelper, test } from '@umbraco-cms/acceptance-test-helpers';
+import { AliasHelper, ConstantHelper, DocumentTypeBuilder, test } from '@umbraco-cms/acceptance-test-helpers';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { callTool as callWebMcp, webMcpToolNames } from '../webmcp-tools';
@@ -378,9 +378,17 @@ test('offers the block tools only for document types with a block property, foll
 		names.blockList,
 		blockList,
 	);
-	const composedType = await umbracoApi.documentType.createDocumentTypeWithACompositionAndAllowAsRoot(
-		names.composedType,
-		composition,
+	// Built here: the Umbraco 17 test helpers have no createDocumentTypeWithACompositionAndAllowAsRoot
+	await umbracoApi.documentType.ensureNameNotExists(names.composedType);
+	const composedType = await umbracoApi.documentType.create(
+		new DocumentTypeBuilder()
+			.withName(names.composedType)
+			.withAlias(AliasHelper.toAlias(names.composedType))
+			.withAllowedAsRoot(true)
+			.addComposition()
+			.withDocumentTypeId(composition)
+			.done()
+			.build(),
 	);
 	const composedDocument = await umbracoApi.document.createDefaultDocument(names.composedDocument, composedType);
 	const blockToolsIn = (toolNames: Array<string>) => blockToolNames.filter((name) => toolNames.includes(name));

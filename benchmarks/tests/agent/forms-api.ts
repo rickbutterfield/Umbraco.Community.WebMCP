@@ -56,7 +56,9 @@ export class FormsApi {
 	async cleanUp(name: string) {
 		const forms: Array<{ id: string; name: string }> = await this.#json('form');
 		for (const form of forms.filter((x) => x.name === name)) await this.api.delete(this.#url(`form/${form.id}`));
-		const bin = await this.#json('tree/recycle-bin/root');
+		// Forms 17.0.0 has no recycle bin and deletes a form permanently
+		const binResponse = await this.api.get(this.#url('tree/recycle-bin/root'));
+		const bin = binResponse.status() === 404 ? [] : await binResponse.json();
 		for (const item of (bin.items ?? bin) as Array<{ id: string; name: string; isFolder: boolean }>) {
 			if (!item.isFolder && item.name === name) await this.api.delete(this.#url(`form/${item.id}/permanent`));
 		}

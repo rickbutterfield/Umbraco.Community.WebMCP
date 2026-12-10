@@ -1,12 +1,25 @@
 # Umbraco.Community.WebMCP (spike)
 
-Development-only [WebMCP](https://developer.chrome.com/docs/ai/webmcp) tools for the Umbraco 17 and 18 backoffice. Once
-you're logged in, the backoffice registers tools that an agent can call directly to navigate and arrange backoffice
+Development-only [WebMCP](https://developer.chrome.com/docs/ai/webmcp) tools for the Umbraco backoffice. Once you're logged
+in, the backoffice registers tools that an agent can call directly to navigate and arrange backoffice
 state: sections, trees, workspaces, entity actions, create options and modals. No snapshot-and-click is needed. The
 tools are registered with WebMCP (`document.modelContext`), for agents and for scripted tests.
 
 The tools are for **arranging and inspecting** backoffice state. They don't replace UI testing, because a tool call
 skips the buttons, modals and routing a user would go through.
+
+## Versions
+
+The package's major version matches the Umbraco major it supports, and each major has its own branch. This is the
+Umbraco 17 line.
+
+| Umbraco | Package | Branch |
+|---|---|---|
+| 19 | 19.x | `main` |
+| 18 | 18.x | `v18/dev` |
+| 17 | 17.x | `v17/dev` |
+
+Releases before this split, `1.0.0-alpha.1` and `1.0.0-alpha.2`, support Umbraco 17 and 18.
 
 ## Benchmarks
 
@@ -158,9 +171,10 @@ Open https://localhost:44311/umbraco. Use HTTPS, because the backoffice refuses 
 unattended, with the dev-only admin set in `appsettings.Development.json`. It also includes Umbraco Forms, to try the
 tools against a package.
 
-The test site runs Umbraco 18. To try Umbraco 17, change the test site's versions in `Directory.Packages.props`
-(`Umbraco.Cms`, `Umbraco.Cms.DevelopmentMode.Backoffice`, `Umbraco.TheStarterKit` and `Umbraco.Forms`) and start from
-a fresh database, because Umbraco can't downgrade one. The tools were checked on Umbraco 17.0.0 with Forms 17.0.0.
+The test site runs Umbraco 17.0.0 with Umbraco Forms 17.0.0 and the starter kit, on `umbraco/Data/Umbraco17.sqlite.db`. Each
+line's test site has its own database file (`Umbraco19.sqlite.db` on `main`, `Umbraco.sqlite.db` on `v18/dev`,
+`Umbraco17.sqlite.db` on `v17/dev`): Umbraco upgrades a database irreversibly and can't open it on an older major,
+so switching branches never touches another line's database.
 
 The compiled client in `src/Umbraco.Community.WebMCP.StaticAssets/wwwroot` is not committed, so build it before running or
 packing. Use `npm run watch-client` while working on the client, and `npm run test-client` to run the front-end tests.
