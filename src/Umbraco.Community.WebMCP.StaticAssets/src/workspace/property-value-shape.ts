@@ -1,7 +1,7 @@
 /**
  * Describes the stored value of a property editor: its shape, an example and notes on the data type configuration, so
  * an agent can call `umbraco_set_document_property_value` without knowing each editor's format. The shapes follow the
- * backoffice's own value types (`UmbValueTypeMap` in @umbraco-cms/backoffice 18), keyed by property editor schema
+ * backoffice's own value types (`UmbValueTypeMap` in @umbraco-cms/backoffice 19), keyed by property editor schema
  * alias. Editors it doesn't know are described from their current value instead.
  */
 
@@ -117,7 +117,7 @@ const newGuid = () => crypto.randomUUID();
 
 const BLOCK_DATA_SHAPE =
 	'{ key: string; contentTypeKey: string; values: Array<{ alias: string; editorAlias: string; culture: string | null; segment: string | null; value: unknown }> }';
-const BLOCK_EXPOSE_SHAPE = '{ contentKey: string; culture: string | null }';
+const BLOCK_EXPOSE_SHAPE = '{ contentKey: string; culture: string | null; segment?: string | null }';
 const blockValueShape = (layoutAlias: string, layoutEntry: string) =>
 	`{ layout: { "${layoutAlias}": Array<${layoutEntry}> }; contentData: Array<${BLOCK_DATA_SHAPE}>; settingsData: Array<${BLOCK_DATA_SHAPE}>; expose: Array<${BLOCK_EXPOSE_SHAPE}> }`;
 
@@ -125,7 +125,7 @@ const BLOCK_NOTES = [
 	'Each layout entry points to a contentData item by contentKey, and to a settingsData item by settingsKey when the block type has settings. Use a new GUID for each key.',
 	'Give every layout entry a key, area entries in a block grid included: Umbraco 19 identifies a layout entry by it, and the grid matches area entries by it. Use the same GUID as contentKey for a new block, as the backoffice does. Umbraco 17 and 18 ignore key.',
 	"contentTypeKey is the block type's contentElementTypeKey (settingsElementTypeKey for settings). values holds one entry per element type property, with the property's editorAlias, each value in that editor's stored format: pass a property's dataTypeKey to this tool to get it.",
-	'Add an expose entry for each block content, in each variant it appears in; culture is null unless the element type varies by culture. Blocks without one are left out of the published content.',
+	'Add an expose entry for each block content, in each variant it appears in; culture is null unless the element type varies by culture. On Umbraco 17 and 18, also give segment when the element type varies by segment; Umbraco 19 has no segment here. Blocks without one are left out of the published content.',
 ];
 
 interface UmbWebMcpBlockConfig {
@@ -217,6 +217,8 @@ function blockExample(
 			{
 				contentKey: content.key,
 				culture: elementType?.variesByCulture ? (context.culture ?? null) : null,
+				// Umbraco 17 and 18 only; 19 has no segment on expose and ignores it
+				...(elementType?.variesBySegment && context.segment ? { segment: context.segment } : {}),
 			},
 		],
 	};

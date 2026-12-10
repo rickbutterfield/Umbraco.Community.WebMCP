@@ -343,6 +343,19 @@ describe('property value shape', () => {
 			expect((shape.example as any).expose).to.deep.equal([{ contentKey: 'key-1', culture: 'da' }]);
 		});
 
+		it('exposes a block in the segment when its element type varies by segment, for Umbraco 17 and 18', () => {
+			const variant = new Map([[heroKey, { ...heroType, variesBySegment: true }]]);
+			const shape = describeValueShape({
+				editorAlias: 'Umbraco.BlockList',
+				config: { blocks: [{ contentElementTypeKey: heroKey }] },
+				elementTypes: variant,
+				segment: 'vip',
+				newKey: keys(),
+			});
+
+			expect((shape.example as any).expose).to.deep.equal([{ contentKey: 'key-1', culture: null, segment: 'vip' }]);
+		});
+
 		it('gives a block grid layout entry the full width and the block type areas', () => {
 			const shape = describeValueShape({
 				editorAlias: 'Umbraco.BlockGrid',
