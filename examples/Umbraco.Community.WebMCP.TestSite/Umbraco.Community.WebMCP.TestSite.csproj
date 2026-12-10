@@ -4,6 +4,12 @@
   </PropertyGroup>
 
 
+  <!-- dotnet build -p:UmbracoMajor=19 runs the site on Umbraco 19, which needs .NET 11 and its own database -->
+  <PropertyGroup Condition="'$(UmbracoMajor)' == '19'">
+    <TargetFramework>net11.0</TargetFramework>
+    <DefineConstants>$(DefineConstants);UMBRACO_19</DefineConstants>
+  </PropertyGroup>
+
   <ItemGroup>
     <PackageReference Include="Umbraco.Cms" />
     <PackageReference Include="Umbraco.Cms.DevelopmentMode.Backoffice" />

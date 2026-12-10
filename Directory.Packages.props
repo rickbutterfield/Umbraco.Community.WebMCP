@@ -12,12 +12,20 @@
     <!-- The package supports Umbraco 17, 18 and 19 (tested on 17.0.0 and 18.2.1) -->
     <PackageVersion Include="Umbraco.Cms.Infrastructure" Version="[17.0.0, 20.0.0)" />
   </ItemGroup>
-  <!-- Test site -->
-  <ItemGroup>
+  <!-- Test site: Umbraco 18 by default. Run it on Umbraco 19 with -p:UmbracoMajor=19 -->
+  <ItemGroup Condition="'$(UmbracoMajor)' != '19'">
     <PackageVersion Include="Umbraco.Cms" Version="18.2.1" />
     <PackageVersion Include="Umbraco.Cms.DevelopmentMode.Backoffice" Version="18.2.1" />
     <PackageVersion Include="Umbraco.TheStarterKit" Version="18.0.0" />
     <PackageVersion Include="Umbraco.Forms" Version="18.2.1" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(UmbracoMajor)' == '19'">
+    <PackageVersion Include="Umbraco.Cms" Version="19.0.0" />
+    <PackageVersion Include="Umbraco.Cms.DevelopmentMode.Backoffice" Version="19.0.0" />
+    <PackageVersion Include="Umbraco.TheStarterKit" Version="19.0.0" />
+    <PackageVersion Include="Umbraco.Forms" Version="19.0.0" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageVersion Include="Microsoft.ICU.ICU4C.Runtime" Version="72.1.0.3" />
   </ItemGroup>
 </Project>
