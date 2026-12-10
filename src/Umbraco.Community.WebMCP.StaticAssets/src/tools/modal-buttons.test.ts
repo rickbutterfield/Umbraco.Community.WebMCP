@@ -56,6 +56,17 @@ describe('modal buttons', () => {
 		expect(getButtons(modal).map((x) => x.label)).to.deep.equal(['Cancel', 'Move']);
 	});
 
+	it('leaves out hidden buttons, as the overflow button of a tab group', async () => {
+		const modal = await renderModal(
+			'a',
+			html`<div style="display: none"><uui-button>More</uui-button></div>
+				<uui-button hidden>Hidden</uui-button>
+				<uui-button>Sort</uui-button>`,
+		);
+
+		expect(getButtons(modal).map((x) => x.label)).to.deep.equal(['Sort']);
+	});
+
 	it('finds a modal element by its context key', async () => {
 		const modal = await renderModal('find-me', html`<uui-button>OK</uui-button>`);
 
