@@ -4,6 +4,7 @@ import { ADD_BLOCK_SCHEMA, BLOCKS_SCHEMA } from '../output-schemas.ts';
 import { waitForQuiet, waitUntil, whenWorkspaceReady } from '../utils.ts';
 import {
 	allowedGridBlockTypes,
+	areaMaxAllowed,
 	blockAndDescendants,
 	entriesAt,
 	findBlock,
@@ -366,7 +367,7 @@ export class UmbBlockWebMcpToolset extends UmbControllerBase implements UmbWebMc
 
 	/** Throws when the container already holds as many blocks as it allows. */
 	#checkRoom(session: UmbBlockEditorSession, parentKey: string | null, area: UmbBlockGridAreaTypeLike | null) {
-		const max = area ? area.maxAllowed : session.config.getValueByAlias<{ max?: number }>('validationLimit')?.max;
+		const max = area ? areaMaxAllowed(area) : session.config.getValueByAlias<{ max?: number }>('validationLimit')?.max;
 		const count = entriesAt(session.manager.getEntries(), parentKey, area?.key ?? null)?.length ?? 0;
 		if (max && count >= max) {
 			throw new Error(

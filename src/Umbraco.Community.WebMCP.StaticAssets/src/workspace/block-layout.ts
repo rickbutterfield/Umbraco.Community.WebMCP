@@ -56,6 +56,9 @@ export interface UmbBlockGridAreaTypeLike {
 	key: string;
 	alias: string;
 	columnSpan?: number;
+	/** The most blocks the area takes, from Umbraco 19. Earlier versions have `maxAllowed` instead. */
+	validationLimit?: { min?: number | null; max?: number | null };
+	/** The most blocks the area takes, before Umbraco 19 moved it to `validationLimit`. */
 	maxAllowed?: number;
 	specifiedAllowance?: Array<{ elementTypeKey?: string; groupKey?: string }>;
 }
@@ -78,6 +81,14 @@ export function findBlock(
 }
 
 /** The entry and every entry nested in its areas, depth first. */
+/**
+ * The most blocks a Block Grid area takes, or undefined for no limit. Umbraco 19 moved it from `maxAllowed` to
+ * `validationLimit`, and migrates existing data types.
+ */
+export function areaMaxAllowed(area: UmbBlockGridAreaTypeLike) {
+	return area.validationLimit?.max ?? area.maxAllowed ?? undefined;
+}
+
 export function blockAndDescendants(entry: UmbBlockLayoutEntry): Array<UmbBlockLayoutEntry> {
 	return [entry, ...(entry.areas ?? []).flatMap((area) => area.items.flatMap(blockAndDescendants))];
 }

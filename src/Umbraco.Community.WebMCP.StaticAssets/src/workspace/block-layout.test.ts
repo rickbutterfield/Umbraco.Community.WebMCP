@@ -1,6 +1,7 @@
 import { expect } from '@open-wc/testing';
 import {
 	allowedGridBlockTypes,
+	areaMaxAllowed,
 	blockAndDescendants,
 	entriesAt,
 	findBlock,
@@ -39,6 +40,22 @@ describe('block layout', () => {
 
 		it('returns undefined for a key that is not there', () => {
 			expect(findBlock(grid(), 'missing')).to.equal(undefined);
+		});
+	});
+
+	describe('areaMaxAllowed', () => {
+		const area = { key: 'a', alias: 'main' };
+
+		it('reads validationLimit, as Umbraco 19 stores it', () => {
+			expect(areaMaxAllowed({ ...area, validationLimit: { min: null, max: 2 } })).to.equal(2);
+		});
+
+		it('reads maxAllowed, as Umbraco 17 and 18 store it', () => {
+			expect(areaMaxAllowed({ ...area, maxAllowed: 3 })).to.equal(3);
+		});
+
+		it('has no limit when neither is set', () => {
+			expect(areaMaxAllowed({ ...area, validationLimit: { min: 1, max: null } })).to.equal(undefined);
 		});
 	});
 
