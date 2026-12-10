@@ -4,12 +4,21 @@ Guidance for Claude Code when working in this repository.
 
 **Repository**: https://github.com/rickbutterfield/Umbraco.Community.WebMCP
 
-Umbraco.Community.WebMCP is a development-only package for the Umbraco 17 and 18 backoffice. It registers tools on WebMCP
+Umbraco.Community.WebMCP is a development-only package for the Umbraco backoffice. It registers tools on WebMCP
 (`document.modelContext`), so agents can navigate and arrange backoffice state: sections, trees, workspaces, entity
 actions, create options and modals. Most tools read the backoffice extension
 registry, so they work for packages such as Umbraco Forms without package-specific code.
 
 The layout follows the Umbraco DXP product repositories (Forms, Workflow, Engage and others).
+
+## Version lines
+
+One branch per Umbraco major, and the package's major version matches it: `main` is Umbraco 19 (package 19.x),
+`v18/dev` is 18 and `v17/dev` is 17. This branch is the Umbraco 18 line. Each line pins
+`Umbraco.Cms.Infrastructure` to its own major and builds and tests against it, so there are no checks for other
+majors in the code. Name work branches `v18/<type>/<slug>` for this line, and port a fix that applies to more
+than one line deliberately (`change-backport`). Each line's `version.json` carries its own version; a release tag
+names the full version (`release-18.0.1`).
 
 ## Documentation
 
@@ -71,7 +80,7 @@ no backoffice assets. CI (`.github/workflows/build.yml`) installs, lints, tests 
 To release, set the version in `version.json` and rename `CHANGELOG.md`'s `[Unreleased]` section to
 `[<version>] - YYYY-MM-DD` (Keep a Changelog uses ISO dates), with a new empty `[Unreleased]` above it and the
 compare links at the bottom updated. Then push a tag named `release-<version>` (for example
-`release-1.0.0-alpha`). `.github/workflows/release.yml` runs the build and pushes both packages
+`release-18.0.0-alpha.1`). `.github/workflows/release.yml` runs the build and pushes both packages
 (`Umbraco.Community.WebMCP` and `Umbraco.Community.WebMCP.StaticAssets`) to NuGet with trusted publishing: the
 nuget.org policy names this repo and `release.yml`, and the `NUGET_USER` secret holds the nuget.org username. NuGet
 rejects a version it already has, so bump `version.json` before releasing again.

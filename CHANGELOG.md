@@ -20,6 +20,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Changed
 
+- **Breaking:** the package's major version now matches the Umbraco major it supports, with one branch per major:
+  18.x supports Umbraco 18 only (`Umbraco.Cms.Infrastructure` `[18.0.0, 19.0.0)`).
+  `1.0.0-alpha.1` and `1.0.0-alpha.2` supported Umbraco 17 and 18. See "Versions" in the README.
 - Tools return their results to WebMCP as values, which WebMCP serialises, instead of as JSON strings. Scripts calling
   `executeTool` still get a JSON string. In browsers or polyfills that JSON-encode every result, strings were
   encoded twice.
