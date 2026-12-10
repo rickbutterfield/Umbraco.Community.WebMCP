@@ -178,6 +178,9 @@ dotnet run --project <path to repository>/examples/Umbraco.Community.WebMCP.Test
 - **SDK.** Umbraco 19 needs the .NET 11 SDK. `global.json` pins SDK 10, so `dotnet` inside the repository can't pick
   it. Run the command from a folder outside the repository, where `dotnet` uses the newest SDK installed. Without the
   switch, nothing changes and SDK 10 builds the site.
+- **First start.** On a fresh install, the Forms migration can time out waiting for a lock while the starter kit
+  publishes its content ("Unattended upgrade failed"). Stop the site and start it again; the second start finishes
+  the install.
 - **Views.** On a fresh install, the starter kit rewrites the files in the test site's `Views/` folder. Don't commit
   those changes.
 - **Benchmarks.** `benchmarks/package.json` pins `@umbraco-cms/acceptance-test-helpers` 18.2.1, which can't log in to
