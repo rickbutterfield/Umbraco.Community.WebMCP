@@ -22,6 +22,7 @@ import {
 	type UmbBlockGridTypeLike,
 	type UmbBlockLayoutEntry,
 } from './block-layout.ts';
+import { assertPropertyWritable } from './property-write-guard.ts';
 import { type UmbWebMcpManagedLayoutEntry, UmbWebMcpBlockManager } from './block-manager.ts';
 import type { UmbBlockDataModel, UmbBlockDataValueModel, UmbBlockValueType } from '@umbraco-cms/backoffice/block';
 import { UMB_BLOCK_GRID_PROPERTY_EDITOR_SCHEMA_ALIAS } from '@umbraco-cms/backoffice/block-grid';
@@ -218,6 +219,7 @@ export class UmbBlockWebMcpToolset extends UmbControllerBase implements UmbWebMc
 				config,
 				variant,
 				write: async () => {
+					assertPropertyWritable(workspace.propertyWriteGuard, property, variant, variesByCulture);
 					const layouts = manager.getEntries();
 					// The editors store no value at all once the last block is gone
 					const next = layouts.length
