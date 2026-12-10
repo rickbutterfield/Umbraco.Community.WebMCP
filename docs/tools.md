@@ -17,7 +17,7 @@ In the Hints column, R is `readOnlyHint`, C is `consequentialHint` and U is `unt
 | `umbraco_list_sections` | always | Sections the current user can access | R |
 | `umbraco_list_section_menu` | always | A section's sidebar menu items, with their tree alias or entity type | R |
 | `umbraco_get_tree_items` | always | Root entity and root items of a tree, or the children of an item | R, U |
-| `umbraco_search_entities` | always | Find entities by name with the backoffice search; returns their paths | R, U |
+| `umbraco_search_entities` | always | Find entities by name with the backoffice search; returns their paths. Can miss items while the search index builds after startup or an upgrade | R, U |
 | `umbraco_open_entity` | always | Open `section/{section}/workspace/{entityType}/edit/{unique}` | none |
 | `umbraco_run_entity_action` | always | Run an action from an entity's "..." menu by label, such as Trash; lists them without one | C |
 | `umbraco_run_create_option` | always | Run an option from an entity's Create dialog by label, such as New Form; lists them without one | none |

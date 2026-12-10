@@ -351,7 +351,7 @@ export function createNavigationTools(host: UmbControllerHost): Array<UmbWebMcpT
 			name: 'umbraco_search_entities',
 			title: 'Search the backoffice',
 			description:
-				'Finds documents, media, members, data types and other entities by name, with the same searches as the backoffice search, so the agent need not walk trees to find something. Returns each match with its entity type, key and path: open it with umbraco_navigate, or run its actions with umbraco_run_entity_action.',
+				'Finds documents, media, members, data types and other entities by name, with the same searches as the backoffice search, so the agent need not walk trees to find something. Returns each match with its entity type, key and path: open it with umbraco_navigate, or run its actions with umbraco_run_entity_action. The search index builds in the background after the site starts or is upgraded, so until then a search can miss things that exist: if it finds nothing you expect, walk the tree with umbraco_get_tree_items.',
 			annotations: { readOnlyHint: true, untrustedContentHint: true },
 			inputSchema: {
 				type: 'object',
