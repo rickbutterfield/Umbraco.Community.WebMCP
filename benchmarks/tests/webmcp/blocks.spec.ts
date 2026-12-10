@@ -523,3 +523,107 @@ test('keeps Library blocks apart by layout key, and refuses to edit their shared
 		await umbracoApi.element.ensureNameNotExists(nestedName);
 	}
 });
+
+// A Library block's settings are its own, though its content is shared. Two placements of one Element each have their
+// own settings entry, and setting the settings of one leaves the other alone.
+test('sets the settings of one Library block and leaves the same Element placed elsewhere alone', async ({ page, umbracoApi }) => {
+	const information = await (await umbracoApi.element.api.get(`${umbracoApi.element.api.baseUrl}/umbraco/management/api/v1/server/information`)).json();
+	test.skip(parseInt(information.version) < 19, 'Library blocks exist from Umbraco 19');
+	const names = {
+		contentType: 'WebMcpE2eSettingsContentBlock',
+		settingsType: 'WebMcpE2eSettingsElement',
+		dataType: 'WebMcpE2eSettingsBlockList',
+		documentType: 'WebMcpE2eSettingsPage',
+		document: 'WebMCP settings page',
+		element: 'WebMCP shared settings hero',
+	};
+	// The settings element type has a Textarea property, so its alias can't be mistaken for the content's Textstring one
+	const settingsAlias = AliasHelper.toAlias('Textarea');
+	const listAlias = AliasHelper.toAlias(names.dataType);
+	const settingsValue = (value: string) => ({ alias: settingsAlias, editorAlias: 'Umbraco.TextArea', culture: null, segment: null, value });
+	const clean = async () => {
+		await umbracoApi.document.ensureNameNotExists(names.document);
+		await umbracoApi.element.ensureNameNotExists(names.element);
+		await umbracoApi.documentType.ensureNameNotExists(names.documentType);
+		await umbracoApi.dataType.ensureNameNotExists(names.dataType);
+		await umbracoApi.documentType.ensureNameNotExists(names.contentType);
+		await umbracoApi.documentType.ensureNameNotExists(names.settingsType);
+	};
+	await clean();
+	try {
+		const textstring = (await umbracoApi.dataType.getByName('Textstring')).id;
+		const textarea = (await umbracoApi.dataType.getByName('Textarea')).id;
+		const contentType = await umbracoApi.documentType.createDefaultElementType(names.contentType, 'Content', 'Textstring', textstring);
+		const settingsType = await umbracoApi.documentType.createDefaultElementType(names.settingsType, 'Settings', 'Textarea', textarea);
+		const dataType = await umbracoApi.dataType.createBlockListDataTypeWithContentAndSettingsElementType(names.dataType, contentType, settingsType);
+		const documentType = await umbracoApi.documentType.createDocumentTypeWithPropertyEditor(names.documentType, names.dataType, dataType);
+		const shared = await umbracoApi.element.createElementWithTextContent(names.element, contentType, 'Shared hero', 'Textstring');
+		await umbracoApi.element.publish(shared);
+
+		// The same Element twice, each with its own settings entry
+		const [first, second, firstSettings, secondSettings] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
+		const documentId = await umbracoApi.document.create({
+			documentType: { id: documentType },
+			parent: null,
+			template: null,
+			variants: [{ culture: null, segment: null, name: names.document }],
+			values: [
+				{
+					alias: listAlias,
+					culture: null,
+					segment: null,
+					value: {
+						layout: {
+							'Umbraco.BlockList': [
+								{ key: first, contentKey: shared, isExternalContent: true, settingsKey: firstSettings },
+								{ key: second, contentKey: shared, isExternalContent: true, settingsKey: secondSettings },
+							],
+						},
+						contentData: [],
+						settingsData: [
+							{ key: firstSettings, contentTypeKey: settingsType, values: [settingsValue('First')] },
+							{ key: secondSettings, contentTypeKey: settingsType, values: [settingsValue('Second')] },
+						],
+						expose: [],
+					},
+				},
+			],
+		});
+		const { call } = meter(page);
+		await call('umbraco_open_document', { documentKey: documentId });
+
+		const listed = await call('umbraco_list_blocks', { alias: listAlias });
+		expect(listed.blocks.map((x: any) => [x.key, x.isExternalContent, x.settings?.[settingsAlias]])).toEqual([
+			[first, true, 'First'],
+			[second, true, 'Second'],
+		]);
+
+		// Settings go in by the settings element type's property alias
+		const set = await call('umbraco_set_block_values', { alias: listAlias, key: first, settings: { [settingsAlias]: 'Changed' } });
+		expect(set.error).toBeUndefined();
+		expect(set.blocks.map((x: any) => [x.key, x.settings?.[settingsAlias]])).toEqual([
+			[first, 'Changed'],
+			[second, 'Second'],
+		]);
+		expect((await call('umbraco_save_document')).completed).toBe(true);
+
+		// Saved: the first layout entry's settings entry changed, the second placement's didn't, and the Element is as it was
+		const saved = await savedValue(umbracoApi, documentId, listAlias);
+		const layout = saved.layout['Umbraco.BlockList'];
+		expect(layout.map((x: any) => [x.key, x.contentKey, x.isExternalContent])).toEqual([
+			[first, shared, true],
+			[second, shared, true],
+		]);
+		const settingsOf = (layoutKey: string) => {
+			const settingsKey = layout.find((x: any) => x.key === layoutKey).settingsKey;
+			return saved.settingsData.find((x: any) => x.key === settingsKey)?.values.find((x: any) => x.alias === settingsAlias)?.value;
+		};
+		expect([settingsOf(first), settingsOf(second)]).toEqual(['Changed', 'Second']);
+		expect(saved.settingsData).toHaveLength(2);
+		expect(saved.contentData).toEqual([]);
+		const element = await umbracoApi.element.get(shared);
+		expect(element.values.find((x: any) => x.alias === textAlias)?.value).toBe('Shared hero');
+	} finally {
+		await clean();
+	}
+});
