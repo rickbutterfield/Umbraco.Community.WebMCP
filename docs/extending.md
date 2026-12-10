@@ -60,7 +60,8 @@ on neither this package nor Forms' code, and works on the form workspace context
 question, condition or workflow in a dialog whose Submit button only copies its value back to the form workspace,
 after asking the server to validate the settings; so these tools write to the form workspace directly and call the
 same validation, and nothing opens a dialog. Like the designer, they only stage changes, so none is consequential: the
-agent saves with `umbraco_run_workspace_action`. Written against Umbraco Forms 18.2.1.
+agent saves with `umbraco_run_workspace_action`. Written against Umbraco Forms 18.2.1, and runs on Forms 19.0.0 too:
+its requests send the backoffice's credentials, since Umbraco 19 signs in with a cookie and has no access token.
 
 | Tool | What it does | Hints |
 |------|--------------|-------|

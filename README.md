@@ -1,6 +1,6 @@
 # Umbraco.Community.WebMCP (spike)
 
-Development-only [WebMCP](https://developer.chrome.com/docs/ai/webmcp) tools for the Umbraco 17 and 18 backoffice. Once
+Development-only [WebMCP](https://developer.chrome.com/docs/ai/webmcp) tools for the Umbraco 17, 18 and 19 backoffice. Once
 you're logged in, the backoffice registers tools that an agent can call directly to navigate and arrange backoffice
 state: sections, trees, workspaces, entity actions, create options and modals. No snapshot-and-click is needed. The
 tools are registered with WebMCP (`document.modelContext`), for agents and for scripted tests.
@@ -158,7 +158,7 @@ Open https://localhost:44311/umbraco. Use HTTPS, because the backoffice refuses 
 unattended, with the dev-only admin set in `appsettings.Development.json`. It also includes Umbraco Forms, to try the
 tools against a package.
 
-The test site runs Umbraco 18. To try Umbraco 17, change the test site's versions in `Directory.Packages.props`
+The test site runs Umbraco 18; to run it on Umbraco 19, see below. To try Umbraco 17, change the test site's versions in `Directory.Packages.props`
 (`Umbraco.Cms`, `Umbraco.Cms.DevelopmentMode.Backoffice`, `Umbraco.TheStarterKit` and `Umbraco.Forms`) and start from
 a fresh database, because Umbraco can't downgrade one. The tools were checked on Umbraco 17.0.0 with Forms 17.0.0.
 
