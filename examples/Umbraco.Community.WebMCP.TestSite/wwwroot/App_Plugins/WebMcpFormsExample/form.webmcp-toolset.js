@@ -162,8 +162,7 @@ export class WebMcpFormsToolset extends UmbControllerBase {
 	async #fetch(path, init = {}) {
 		const auth = await this.getContext(UMB_AUTH_CONTEXT);
 		const headers = {};
-		// Umbraco 17 and 18 send a bearer token. Umbraco 19 removed getLatestToken and authenticates with a cookie.
-		if (typeof auth.getLatestToken === 'function') headers.Authorization = `Bearer ${await auth.getLatestToken()}`;
+		// Umbraco 19 authenticates the Management API with a cookie, so there is no token to send.
 		if (init.body) headers['Content-Type'] = 'application/json';
 		const credentials = auth.getOpenApiConfiguration?.().credentials ?? 'same-origin';
 		return fetch(API_URL + path, { ...init, headers, credentials });

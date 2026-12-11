@@ -189,7 +189,7 @@ const BLOCK_PROPERTIES = {
 	key: {
 		type: 'string',
 		description:
-			'Identifies the block in the block tools: its layout entry key on Umbraco 19, its content key on 17 and 18.',
+			'Identifies the block in the block tools: its layout entry key.',
 	},
 	contentKey: { type: 'string', description: 'The key of its content. A Library block shares it with other blocks.' },
 	isExternalContent: { type: 'boolean', description: 'Only when true: a Library block, whose content is an Element.' },

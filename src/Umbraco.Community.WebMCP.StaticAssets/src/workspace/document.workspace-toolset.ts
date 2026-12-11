@@ -271,10 +271,9 @@ export class UmbDocumentWebMcpToolset extends UmbControllerBase implements UmbWe
 			variants:
 				workspace
 					.getVariants()
-					// Umbraco 19 dropped segment from the variant model; 17 and 18 still have it
 					?.map((variant) => ({
 						culture: variant.culture,
-						segment: (variant as { segment?: string | null }).segment ?? null,
+						segment: null,
 						name: variant.name,
 						state: variant.state,
 					})) ?? [],

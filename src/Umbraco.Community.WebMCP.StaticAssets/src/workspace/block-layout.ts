@@ -16,8 +16,8 @@ export interface UmbBlockLayoutArea {
 }
 
 export interface UmbBlockLayoutEntry {
-	/** The layout entry's own key, from Umbraco 19. Umbraco 17 and 18 have none. */
-	key?: string;
+	/** The layout entry's own key. Stored layouts may lack it, or hold the empty GUID, on 19.0.0. */
+	key: string;
 	contentKey: string;
 	/** Library block, from Umbraco 19: the content is an Element in the Library, shared by every block that uses it. */
 	isExternalContent?: boolean;
@@ -58,24 +58,22 @@ export interface UmbBlockGridAreaTypeLike {
 	key: string;
 	alias: string;
 	columnSpan?: number;
-	/** The most blocks the area takes, from Umbraco 19. Earlier versions have `maxAllowed` instead. */
+	/** The most blocks the area takes. */
 	validationLimit?: { min?: number | null; max?: number | null };
-	/** The most blocks the area takes, before Umbraco 19 moved it to `validationLimit`. */
-	maxAllowed?: number;
 	specifiedAllowance?: Array<{ elementTypeKey?: string; groupKey?: string }>;
 }
 
 /** What Umbraco 19's server writes as the key of a nested Block Grid entry that has none (its `Guid` can't be null). */
 export const EMPTY_KEY = '00000000-0000-0000-0000-000000000000';
 
-/** Whether the entry has a layout key of its own: Umbraco 17 and 18 have none, nor has a nested entry on 19. */
+/** Whether the entry has a layout key of its own: a nested entry may have none or the empty GUID, on 19.0.0. */
 export function hasLayoutKey(entry: UmbBlockLayoutEntry) {
 	return Boolean(entry.key) && entry.key !== EMPTY_KEY;
 }
 
 /**
- * What identifies a block: its layout entry's own key from Umbraco 19, where one content key (a Library block) can sit
- * in several entries, or its content key before that and for an entry without a key.
+ * What identifies a block: its layout entry's own key, as one content key (a Library block) can sit in several
+ * entries, or its content key for an entry without a usable key.
  */
 export function blockKeyOf(entry: UmbBlockLayoutEntry) {
 	return hasLayoutKey(entry) ? entry.key! : entry.contentKey;
@@ -120,12 +118,9 @@ export function findBlock(
 	return undefined;
 }
 
-/**
- * The most blocks a Block Grid area takes, or undefined for no limit. Umbraco 19 moved it from `maxAllowed` to
- * `validationLimit`, and migrates existing data types.
- */
+/** The most blocks a Block Grid area takes, or undefined for no limit. */
 export function areaMaxAllowed(area: UmbBlockGridAreaTypeLike) {
-	return area.validationLimit?.max ?? area.maxAllowed ?? undefined;
+	return area.validationLimit?.max ?? undefined;
 }
 
 /** The entry and every entry nested in its areas, depth first. */

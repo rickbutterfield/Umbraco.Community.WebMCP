@@ -100,7 +100,6 @@ export function isWorkspaceReady(workspace: any) {
  */
 function hasDataTypeDetails(structure: any) {
 	if (typeof structure?.getContentTypeDataTypeUniques !== 'function') return true;
-	if (typeof structure.contentTypeDataTypeDetailOf !== 'function') return true;
 	return (structure.getContentTypeDataTypeUniques() as Array<string>).every((unique) => {
 		let loaded = false;
 		// The backoffice's states give their current value on subscribe
