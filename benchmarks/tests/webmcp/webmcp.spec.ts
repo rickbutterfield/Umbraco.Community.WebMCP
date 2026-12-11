@@ -409,7 +409,10 @@ test('picks a document from the collection a document picker shows', async ({ pa
 		contentPicker.name,
 		contentPicker.id,
 	);
-	await callWebMcp(page, 'umbraco_open_new_document', { documentTypeKey: documentTypeId });
+	const opened = await callWebMcp(page, 'umbraco_open_new_document', { documentTypeKey: documentTypeId });
+	expect(opened.error).toBeUndefined();
+	// The workspace renders after the tool returns
+	await expect.poll(async () => (await callWebMcp(page, 'umbraco_get_document_state')).properties?.length).toBe(1);
 	await page.locator('umb-input-document').getByRole('button', { name: /choose/i }).first().click();
 	await expect.poll(async () => (await callWebMcp(page, 'umbraco_list_modals')).length).toBeGreaterThan(0);
 	const { key } = (await callWebMcp(page, 'umbraco_list_modals')).at(-1);
