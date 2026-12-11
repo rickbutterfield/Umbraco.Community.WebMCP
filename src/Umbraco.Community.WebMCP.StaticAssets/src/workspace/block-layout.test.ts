@@ -57,11 +57,7 @@ describe('block layout', () => {
 			expect(areaMaxAllowed({ ...area, validationLimit: { min: null, max: 2 } })).to.equal(2);
 		});
 
-		it('reads maxAllowed, as Umbraco 17 and 18 store it', () => {
-			expect(areaMaxAllowed({ ...area, maxAllowed: 3 })).to.equal(3);
-		});
-
-		it('has no limit when neither is set', () => {
+		it('has no limit when max is not set', () => {
 			expect(areaMaxAllowed({ ...area, validationLimit: { min: 1, max: null } })).to.equal(undefined);
 		});
 	});
@@ -105,7 +101,7 @@ describe('block layout', () => {
 
 	describe('insertBlock', () => {
 		it('inserts at an index of the root, and appends for -1 or an index past the end', () => {
-			const entry = { contentKey: 'new' };
+			const entry = { key: 'new', contentKey: 'new' };
 
 			expect(keys(insertBlock(grid(), entry, { parentKey: null, areaKey: null, index: 0 }))).to.deep.equal([
 				'new',
@@ -117,21 +113,21 @@ describe('block layout', () => {
 		});
 
 		it('inserts into an area of a block', () => {
-			const result = insertBlock(grid(), { contentKey: 'new' }, { parentKey: 'section', areaKey: 'main', index: 1 });
+			const result = insertBlock(grid(), { key: 'new', contentKey: 'new' }, { parentKey: 'section', areaKey: 'main', index: 1 });
 
 			expect(keys(entriesAt(result, 'section', 'main'))).to.deep.equal(['a', 'new', 'b']);
 		});
 
 		it('creates the area entry when the block has none yet', () => {
-			const result = insertBlock(grid(), { contentKey: 'new' }, { parentKey: 'root-text', areaKey: 'side', index: -1 });
+			const result = insertBlock(grid(), { key: 'new', contentKey: 'new' }, { parentKey: 'root-text', areaKey: 'side', index: -1 });
 
 			expect(findBlock(result, 'root-text')!.entry.areas).to.deep.equal([
-				{ key: 'side', items: [{ contentKey: 'new' }] },
+				{ key: 'side', items: [{ key: 'new', contentKey: 'new' }] },
 			]);
 		});
 
 		it('throws for a parent that is not there, or a parent without an area', () => {
-			const entry = { contentKey: 'new' };
+			const entry = { key: 'new', contentKey: 'new' };
 
 			expect(() => insertBlock(grid(), entry, { parentKey: 'missing', areaKey: 'main', index: 0 })).to.throw(
 				'There is no block with key "missing"',
@@ -151,7 +147,7 @@ describe('block layout', () => {
 				{
 					key: 'k3',
 					contentKey: 'section',
-					areas: [{ key: 'main', items: [{ contentKey: 'shared', isExternalContent: true }] }],
+					areas: [{ key: 'main', items: [{ contentKey: 'shared', isExternalContent: true } as UmbBlockLayoutEntry] }],
 				},
 			];
 		}
@@ -160,8 +156,8 @@ describe('block layout', () => {
 			expect(countBlocks(library(), 'k1')).to.equal(1);
 			expect(countBlocks(library(), 'shared')).to.equal(1);
 			const keyless: Array<UmbBlockLayoutEntry> = [
-				{ contentKey: 'shared', isExternalContent: true },
-				{ contentKey: 'shared', isExternalContent: true },
+				{ contentKey: 'shared', isExternalContent: true } as UmbBlockLayoutEntry,
+				{ contentKey: 'shared', isExternalContent: true } as UmbBlockLayoutEntry,
 			];
 			expect(countBlocks(keyless, 'shared')).to.equal(2);
 			expect(countBlocks(keyless, 'missing')).to.equal(0);
@@ -169,7 +165,7 @@ describe('block layout', () => {
 
 		it('identifies a block by its layout key, falling back to the content key', () => {
 			expect(blockKeyOf({ key: 'k1', contentKey: 'c' })).to.equal('k1');
-			expect(blockKeyOf({ contentKey: 'c' })).to.equal('c');
+			expect(blockKeyOf({ contentKey: 'c' } as UmbBlockLayoutEntry)).to.equal('c');
 		});
 
 		it('finds a block by its key, and one placement of a shared content key by its own key', () => {
@@ -233,8 +229,8 @@ describe('block layout', () => {
 				keyed,
 				{
 					contentKey: 'section',
-					areas: [{ key: 'main', items: [{ key: EMPTY_KEY, contentKey: 'a' }, { contentKey: 'b' }] }],
-				},
+					areas: [{ key: 'main', items: [{ key: EMPTY_KEY, contentKey: 'a' }, { contentKey: 'b' } as UmbBlockLayoutEntry] }],
+				} as UmbBlockLayoutEntry,
 			]);
 
 			expect(result[0]).to.equal(keyed);
@@ -273,10 +269,12 @@ describe('block layout', () => {
 			expect(dataLeftUnused([], removed).contentKeys).to.deep.equal([]);
 		});
 
-		it('works on keyless layouts, as on Umbraco 17 and 18', () => {
-			const removed = blockAndDescendants({ contentKey: 'a', areas: [{ key: 'x', items: [{ contentKey: 'b' }] }] });
+		it('works on layouts whose entries have no key', () => {
+			const keyless = (contentKey: string, areas?: UmbBlockLayoutEntry['areas']) =>
+				({ contentKey, areas }) as UmbBlockLayoutEntry;
+			const removed = blockAndDescendants(keyless('a', [{ key: 'x', items: [keyless('b')] }]));
 
-			expect(dataLeftUnused([{ contentKey: 'c' }], removed).contentKeys).to.deep.equal(['a', 'b']);
+			expect(dataLeftUnused([keyless('c')], removed).contentKeys).to.deep.equal(['a', 'b']);
 		});
 	});
 

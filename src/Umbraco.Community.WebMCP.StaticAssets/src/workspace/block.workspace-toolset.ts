@@ -22,13 +22,13 @@ import {
 	type UmbBlockGridTypeLike,
 	type UmbBlockLayoutEntry,
 } from './block-layout.ts';
+import { UmbWebMcpBlockManager } from './block-manager.ts';
 import { assertPropertyWritable } from './property-write-guard.ts';
-import { type UmbWebMcpManagedLayoutEntry, UmbWebMcpBlockManager } from './block-manager.ts';
 import type { UmbBlockDataModel, UmbBlockDataValueModel, UmbBlockValueType } from '@umbraco-cms/backoffice/block';
 import { UMB_BLOCK_GRID_PROPERTY_EDITOR_SCHEMA_ALIAS } from '@umbraco-cms/backoffice/block-grid';
 import { UMB_BLOCK_LIST_PROPERTY_EDITOR_SCHEMA_ALIAS } from '@umbraco-cms/backoffice/block-list';
 import { UmbControllerBase } from '@umbraco-cms/backoffice/class-api';
-import { UmbControllerHostMixin, type UmbControllerHost } from '@umbraco-cms/backoffice/controller-api';
+import { UmbElementControllerHost, type UmbControllerHost } from '@umbraco-cms/backoffice/controller-api';
 import { UmbDataTypeDetailRepository } from '@umbraco-cms/backoffice/data-type';
 import { UMB_DOCUMENT_WORKSPACE_CONTEXT, type UmbDocumentWorkspaceContext } from '@umbraco-cms/backoffice/document';
 import { UmbPropertyEditorConfigCollection } from '@umbraco-cms/backoffice/property-editor';
@@ -96,28 +96,6 @@ const VALUES_INPUT = {
 	},
 	settings: { type: 'object', description: 'Settings values of the block by alias, in the same format.' },
 };
-
-/**
- * A controller host backed by an element, for the block manager. The backoffice's own `UmbElementControllerHost` was
- * first exported in Umbraco 17.5, so this is the same thing built from the mixin that 17.0 already has.
- */
-class UmbWebMcpElementHost extends UmbControllerHostMixin(class {}) {
-	#element?: Element;
-
-	constructor(element: Element) {
-		super();
-		this.#element = element;
-	}
-
-	getHostElement(): Element {
-		return this.#element!;
-	}
-
-	override destroy(): void {
-		super.destroy();
-		this.#element = undefined;
-	}
-}
 
 const isBlockEditor = (editorAlias: string | undefined) =>
 	editorAlias === UMB_BLOCK_LIST_PROPERTY_EDITOR_SCHEMA_ALIAS ||
@@ -190,7 +168,7 @@ export class UmbBlockWebMcpToolset extends UmbControllerBase implements UmbWebMc
 		const element = document.createElement('div');
 		element.hidden = true;
 		this.getHostElement().appendChild(element);
-		const host = new UmbWebMcpElementHost(element);
+		const host = new UmbElementControllerHost(element);
 		host.hostConnected();
 		try {
 			const manager = new UmbWebMcpBlockManager(host);
@@ -198,9 +176,7 @@ export class UmbBlockWebMcpToolset extends UmbControllerBase implements UmbWebMc
 			manager.setEditorConfiguration(config);
 			manager.setBlockTypes(config.getValueByAlias('blocks') ?? []);
 			manager.setVariantId(variant);
-			// The type argument is Umbraco 19's shape; stored layouts from 17 and 18 have no key, so they go in through
-			// setEntries like every other layout the package sets
-			const value = workspace.getPropertyValue<UmbBlockValueType<UmbWebMcpManagedLayoutEntry>>(
+			const value = workspace.getPropertyValue<UmbBlockValueType<UmbBlockLayoutEntry>>(
 				input.alias,
 				propertyVariant,
 			);
@@ -474,7 +450,7 @@ export class UmbBlockWebMcpToolset extends UmbControllerBase implements UmbWebMc
 						);
 						this.#checkRoom(session, parentKey, area);
 
-						const created = await manager.createBlock(
+						const created = await manager.createWithPresets(
 							blockType.contentElementTypeKey,
 							session.isGrid ? gridLayoutDefaults(blockType, this.#layoutColumns(session, area)) : {},
 						);
