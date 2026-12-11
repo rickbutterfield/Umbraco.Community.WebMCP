@@ -12,7 +12,7 @@ without layout keys) are refused as ambiguous, not guessed.
 **Why:** Umbraco 19.0.0 does the same for new and top-level entries (server `EnsureLayoutItemKeys`, backoffice
 `setLayouts`), so the key stays stable between reads; a new GUID would change every time the value is read before
 it's saved. 19.0.0 stores keyless entries as the empty GUID and only fills in top-level ones on read, so nested area
-entries keep it (a CMS bug, reproduced 10-12-2026; an issue for umbraco/Umbraco-CMS was drafted). Confirmed by Rick
+entries keep it (a CMS bug, reproduced 10-12-2026, reported as umbraco/Umbraco-CMS#25058 on 11-12-2026). Confirmed by Rick
 on 10-12-2026.
 **How to apply:** keep this fallback when changing the block tools; drop the empty-GUID handling only once the CMS
-fills in nested keys and the line's floor includes that fix.
+fills in nested keys (watch umbraco/Umbraco-CMS#25058) and the line's floor includes that fix.
