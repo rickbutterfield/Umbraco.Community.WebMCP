@@ -12,12 +12,13 @@
     <!-- This line supports Umbraco 17; main carries 19 and v18/dev carries 18 -->
     <PackageVersion Include="Umbraco.Cms.Infrastructure" Version="[17.0.0, 18.0.0)" />
   </ItemGroup>
-  <!-- Test site -->
+  <!-- Test site: above the package's 17.0.0 floor, because 17.0.0 on SQLite fails most CI runs with "database table
+       is locked" and Forms 17.0.0's Move to doesn't move a form. Forms 17.7.2 needs Umbraco 17.7.0. -->
   <ItemGroup>
-    <PackageVersion Include="Umbraco.Cms" Version="17.0.0" />
-    <PackageVersion Include="Umbraco.Cms.DevelopmentMode.Backoffice" Version="17.0.0" />
+    <PackageVersion Include="Umbraco.Cms" Version="17.7.0" />
+    <PackageVersion Include="Umbraco.Cms.DevelopmentMode.Backoffice" Version="17.7.0" />
     <PackageVersion Include="Umbraco.TheStarterKit" Version="17.0.0" />
-    <PackageVersion Include="Umbraco.Forms" Version="17.0.0" />
+    <PackageVersion Include="Umbraco.Forms" Version="17.7.2" />
     <PackageVersion Include="Microsoft.ICU.ICU4C.Runtime" Version="72.1.0.3" />
   </ItemGroup>
 </Project>

@@ -171,7 +171,7 @@ Open https://localhost:44311/umbraco. Use HTTPS, because the backoffice refuses 
 unattended, with the dev-only admin set in `appsettings.Development.json`. It also includes Umbraco Forms, to try the
 tools against a package.
 
-The test site runs Umbraco 17.0.0 with Umbraco Forms 17.0.0 and the starter kit, on `umbraco/Data/Umbraco17.sqlite.db`. Each
+The test site runs Umbraco 17.7.0 with Umbraco Forms 17.7.2 and the starter kit, on `umbraco/Data/Umbraco17.sqlite.db`. Each
 line's test site has its own database file (`Umbraco19.sqlite.db` on `main`, `Umbraco.sqlite.db` on `v18/dev`,
 `Umbraco17.sqlite.db` on `v17/dev`): Umbraco upgrades a database irreversibly and can't open it on an older major,
 so switching branches never touches another line's database.
