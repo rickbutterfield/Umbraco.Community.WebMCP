@@ -324,6 +324,25 @@ test('describes a block list value and saves the example it gives', async ({ pag
 	}
 });
 
+test('describes an editor it has no description for from the schema Umbraco gives', async ({ page, umbracoApi }) => {
+	// By its fixed key: a fresh install names it "Single Member Picker", a site upgraded from 18 "Member Picker"
+	const memberPicker = await umbracoApi.dataType.get('1ea2e01f-ebd8-4ce1-8d71-6b1149e63548');
+	const documentTypeId = await umbracoApi.documentType.createDocumentTypeWithPropertyEditor(
+		documentTypeName,
+		memberPicker.name,
+		memberPicker.id,
+	);
+	await callWebMcp(page, 'umbraco_open_new_document', { documentTypeKey: documentTypeId });
+	const [{ alias }] = (await callWebMcp(page, 'umbraco_get_document_state')).properties;
+
+	const shape = await callWebMcp(page, 'umbraco_get_property_value_shape', { alias });
+	expect(shape.editorAlias).toBe('Umbraco.MemberPicker');
+	expect(shape.inferred).toBe(false);
+	expect(shape.valueTypeName).toBeTruthy();
+	expect(shape.jsonSchema).toBeTruthy();
+	expect(JSON.stringify(shape.jsonSchema)).toContain('uuid');
+});
+
 test('moves a form into a folder by picking the folder in the Move to picker', async ({ page, umbracoApi }) => {
 	const forms = new FormsApi(umbracoApi);
 	await forms.cleanUp(BENCH_FORM);

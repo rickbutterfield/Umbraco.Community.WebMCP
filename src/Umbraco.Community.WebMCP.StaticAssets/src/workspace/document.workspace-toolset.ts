@@ -6,7 +6,7 @@ import { toPlain, waitUntil, whenWorkspaceReady } from '../utils.ts';
 import { assertPropertyWritable } from './property-write-guard.ts';
 import {
 	configToObject,
-	describeValueShape,
+	describeValueShapeWithSchemaFallback,
 	getBlockElementTypeKeys,
 	type UmbWebMcpElementType,
 } from './property-value-shape.ts';
@@ -21,8 +21,10 @@ import {
 } from '@umbraco-cms/backoffice/document';
 import { UmbDocumentTypeDetailRepository } from '@umbraco-cms/backoffice/document-type';
 import { umbExtensionsRegistry } from '@umbraco-cms/backoffice/extension-registry';
+import { DataTypeService } from '@umbraco-cms/backoffice/external/backend-api';
 import { UmbId } from '@umbraco-cms/backoffice/id';
 import { UMB_MODAL_MANAGER_CONTEXT, type UmbModalContext } from '@umbraco-cms/backoffice/modal';
+import { tryExecute } from '@umbraco-cms/backoffice/resources';
 import { UmbVariantId } from '@umbraco-cms/backoffice/variant';
 
 interface UmbVariantInput {
@@ -82,6 +84,10 @@ const VALUE_SHAPE_SCHEMA = {
 		example: {},
 		notes: { type: 'array', items: { type: 'string' } },
 		inferred: { type: 'boolean', description: 'True when the editor is unknown and shape comes from the current value.' },
+			jsonSchema: {
+				description: "Only for editors without a description here: the JSON Schema Umbraco gives for the editor's value.",
+			},
+			valueTypeName: { type: ['string', 'null'], description: 'Only with jsonSchema: the value type name in Umbraco.' },
 		allowedValues: { type: 'array' },
 		config: { type: 'object', description: 'The data type configuration by alias.' },
 		blockTypes: {
@@ -320,6 +326,17 @@ export class UmbDocumentWebMcpToolset extends UmbControllerBase implements UmbWe
 	}
 
 	/**
+	 * Umbraco's value schema for a data type, from the Management API as the logged-in user. Null when the editor has no
+	 * schema (404 on Umbraco 19, or an endpoint older versions don't have) or the call fails, so the caller can infer.
+	 */
+	async #getUmbracoValueSchema(dataTypeKey: string) {
+		const { data, error } = await tryExecute(this, DataTypeService.getDataTypeByIdSchema({ path: { id: dataTypeKey } }), {
+			disableNotifications: true,
+		});
+		return error || !data ? null : data;
+	}
+
+	/**
 	 * The element types that blocks use, with their properties (including ones from compositions) and each property's
 	 * data type. Element types that can't be read are left out.
 	 */
@@ -407,17 +424,20 @@ export class UmbDocumentWebMcpToolset extends UmbControllerBase implements UmbWe
 		const current = values.find((x) => (x.culture ?? null) === culture && (x.segment ?? null) === segment);
 
 		const elementTypes = await this.#getElementTypes(getBlockElementTypeKeys(config), dataTypes);
-		const shape = describeValueShape({
-			editorAlias,
-			editorUiAlias,
-			config,
-			// An unknown editor's shape can come from another variant's value
-			value: (current ?? values[0])?.value,
-			elementTypes,
-			culture,
-			segment,
-			newKey: () => UmbId.new(),
-		});
+		const shape = await describeValueShapeWithSchemaFallback(
+			{
+				editorAlias,
+				editorUiAlias,
+				config,
+				// An unknown editor's shape can come from another variant's value
+				value: (current ?? values[0])?.value,
+				elementTypes,
+				culture,
+				segment,
+				newKey: () => UmbId.new(),
+			},
+			() => this.#getUmbracoValueSchema(dataTypeKey),
+		);
 
 		return {
 			alias: property?.alias,
@@ -495,7 +515,7 @@ export class UmbDocumentWebMcpToolset extends UmbControllerBase implements UmbWe
 				name: 'umbraco_get_property_value_shape',
 				title: 'Get property value shape',
 				description:
-					"Describes the stored format of a property value, as umbraco_set_document_property_value takes it. Returns the property editor (editorAlias and editorUiAlias), the data type configuration, the shape of the value as a TypeScript type, an example, notes such as allowed values, limits and how to build blocks, and the current value. For block editors, blockTypes lists the allowed element types and their properties; pass a property's dataTypeKey to describe a block property. Editors it does not know are described from the current value, with inferred true.",
+					"Describes the stored format of a property value, as umbraco_set_document_property_value takes it. Returns the property editor (editorAlias and editorUiAlias), the data type configuration, the shape of the value as a TypeScript type, an example, notes such as allowed values, limits and how to build blocks, and the current value. For block editors, blockTypes lists the allowed element types and their properties; pass a property's dataTypeKey to describe a block property. Editors it has no description for use the JSON Schema Umbraco gives for the editor (jsonSchema and valueTypeName, Umbraco 17.4+), and are otherwise described from the current value, with inferred true.",
 				annotations: { readOnlyHint: true, untrustedContentHint: true },
 				inputSchema: {
 					type: 'object',

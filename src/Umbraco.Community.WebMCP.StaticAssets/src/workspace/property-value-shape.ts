@@ -49,6 +49,10 @@ export interface UmbWebMcpValueShape {
 	notes: Array<string>;
 	/** True when the editor is unknown and the shape comes from the current value. */
 	inferred: boolean;
+	/** The JSON Schema Umbraco gives for the editor, for editors this has no describer for. */
+	jsonSchema?: unknown;
+	/** The schema's value type name in Umbraco, such as `ImageCropperValue`. */
+	valueTypeName?: string | null;
 	/** Values a choice editor accepts, from its configuration. */
 	allowedValues?: Array<unknown>;
 }
@@ -108,6 +112,45 @@ export function describeValueShape(input: UmbWebMcpValueShapeInput): UmbWebMcpVa
 				: `The shape of ${input.editorAlias ?? 'this editor'} is not known and the property has no value to infer it from. Set a value in the backoffice once, then ask again.`,
 		],
 		inferred: true,
+	};
+}
+
+/** The value schema Umbraco's Management API gives for a data type, or null when it has none or can't be read. */
+export type UmbWebMcpSchemaFetcher = () => Promise<{ valueTypeName?: string | null; jsonSchema?: unknown } | null>;
+
+/**
+ * Like `describeValueShape`, but an editor without a describer asks Umbraco for its value schema first
+ * (`fetchSchema`), and infers from the current value only when there is none. Editors with a describer never call it.
+ */
+export async function describeValueShapeWithSchemaFallback(
+	input: UmbWebMcpValueShapeInput,
+	fetchSchema: UmbWebMcpSchemaFetcher,
+): Promise<UmbWebMcpValueShape> {
+	const inferred = describeValueShape(input);
+	if (!inferred.inferred) return inferred;
+
+	let schema: Awaited<ReturnType<UmbWebMcpSchemaFetcher>> = null;
+	try {
+		schema = await fetchSchema();
+	} catch {
+		// Treated like no schema: the shape is inferred from the current value
+	}
+	if (!schema?.jsonSchema) return inferred;
+
+	const hasExample = inferred.example !== null;
+	return {
+		// valueTypeName is a .NET type name, so the shape just points to the schema
+		shape: 'See jsonSchema.',
+		example: inferred.example,
+		notes: [
+			`The shape comes from the JSON Schema Umbraco gives for ${input.editorAlias ?? 'this editor'} (jsonSchema), not from a description written for this tool.`,
+			hasExample
+				? 'The example is the current value; keep its structure.'
+				: 'The property has no value to show as an example; build one from jsonSchema.',
+		],
+		inferred: false,
+		jsonSchema: schema.jsonSchema,
+		valueTypeName: schema.valueTypeName ?? null,
 	};
 }
 
