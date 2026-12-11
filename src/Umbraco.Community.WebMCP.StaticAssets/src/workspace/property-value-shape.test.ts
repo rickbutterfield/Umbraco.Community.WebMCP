@@ -119,7 +119,7 @@ describe('property value shape', () => {
 		it('builds a media picker entry with a new key and an empty media type alias', () => {
 			const shape = describeValueShape({
 				editorAlias: 'Umbraco.MediaPicker3',
-				config: { multiple: false, validationLimit: { min: 1, max: null } },
+				config: { validationLimit: { min: 1, max: null } },
 				newKey: keys(),
 			});
 
@@ -127,13 +127,14 @@ describe('property value shape', () => {
 				{ key: 'key-1', mediaKey: '<media key>', mediaTypeAlias: '', focalPoint: null, crops: [] },
 			]);
 			expect(shape.notes).to.include('Minimum items: 1.');
-			expect(shape.notes).to.include('Holds one item: multiple is off.');
+			// An empty or old "multiple" setting doesn't make it single on Umbraco 19
+			expect(shape.notes.some((note) => note.startsWith('Holds one item'))).to.equal(false);
 		});
 
 		it('picks the entity type of a multinode tree picker from its start node', () => {
 			const shape = describeValueShape({
 				editorAlias: 'Umbraco.MultiNodeTreePicker',
-				config: { startNode: { type: 'media' }, maxNumber: 2 },
+				config: { startNode: { type: 'media' }, validationLimit: { max: 2 } },
 			});
 
 			expect(shape.example).to.deep.equal([{ type: 'media', unique: '<media key>' }]);
@@ -157,23 +158,21 @@ describe('property value shape', () => {
 		});
 
 		it('keeps a slider range collapsed when ranges are off', () => {
-			const shape = describeValueShape({ editorAlias: 'Umbraco.Slider', config: { minVal: 5, maxVal: 50 } });
+			const shape = describeValueShape({ editorAlias: 'Umbraco.Slider', config: { validationRange: { min: 5, max: 50 } } });
 
 			expect(shape.example).to.deep.equal({ from: 5, to: 5 });
 		});
 
-		describe('reading renamed settings, new key first and then the old one', () => {
-			it('reads the integer range from validationRange, or from min and max on 17 and 18', () => {
-				const migrated = describeValueShape({
+		describe('reading the settings Umbraco 19 renamed', () => {
+			it('reads the integer range from validationRange', () => {
+				const shape = describeValueShape({
 					editorAlias: 'Umbraco.Integer',
 					config: { validationRange: { min: 3, max: 9 } },
 				});
-				const old = describeValueShape({ editorAlias: 'Umbraco.Integer', config: { min: 3, max: 9 } });
 
-				expect(migrated.example).to.equal(3);
-				expect(migrated.notes).to.include('At least 3.');
-				expect(migrated.notes).to.include('At most 9.');
-				expect(old.notes).to.deep.equal(migrated.notes);
+				expect(shape.example).to.equal(3);
+				expect(shape.notes).to.include('At least 3.');
+				expect(shape.notes).to.include('At most 9.');
 			});
 
 			it('reads the decimal range from validationRange', () => {
@@ -186,28 +185,21 @@ describe('property value shape', () => {
 				expect(shape.notes).to.deep.equal(['At least 2.5.']);
 			});
 
-			it('reads the slider range from validationRange, or from minVal and maxVal on 17 and 18', () => {
-				const migrated = describeValueShape({
+			it('reads the slider range from validationRange', () => {
+				const shape = describeValueShape({
 					editorAlias: 'Umbraco.Slider.Range',
 					config: { validationRange: { min: 10, max: 40 } },
 				});
-				const old = describeValueShape({
-					editorAlias: 'Umbraco.Slider',
-					config: { enableRange: true, minVal: 10, maxVal: 40 },
-				});
 
-				expect(migrated.example).to.deep.equal({ from: 10, to: 40 });
-				expect(old.example).to.deep.equal({ from: 10, to: 40 });
+				expect(shape.example).to.deep.equal({ from: 10, to: 40 });
 			});
 
-			it('reads the picker limits from validationLimit, or from minNumber and maxNumber on 17 and 18', () => {
+			it('reads the picker limits from validationLimit', () => {
 				for (const editorAlias of ['Umbraco.MultiNodeTreePicker', 'Umbraco.MultiUrlPicker']) {
-					const migrated = describeValueShape({ editorAlias, config: { validationLimit: { min: 1, max: 4 } } });
-					const old = describeValueShape({ editorAlias, config: { minNumber: 1, maxNumber: 4 } });
+					const shape = describeValueShape({ editorAlias, config: { validationLimit: { min: 1, max: 4 } } });
 
-					expect(migrated.notes.some((x) => x.startsWith('Minimum ') && x.endsWith(': 1.'))).to.equal(true);
-					expect(migrated.notes.some((x) => x.startsWith('Maximum ') && x.endsWith(': 4.'))).to.equal(true);
-					expect(old.notes).to.deep.equal(migrated.notes);
+					expect(shape.notes.some((x) => x.startsWith('Minimum ') && x.endsWith(': 1.'))).to.equal(true);
+					expect(shape.notes.some((x) => x.startsWith('Maximum ') && x.endsWith(': 4.'))).to.equal(true);
 				}
 			});
 
@@ -344,7 +336,7 @@ describe('property value shape', () => {
 			expect((shape.example as any).expose).to.deep.equal([{ contentKey: 'key-1', culture: 'da' }]);
 		});
 
-		it('exposes a block in the segment when its element type varies by segment, for Umbraco 17 and 18', () => {
+		it('leaves the segment out of expose, whatever the element type varies by', () => {
 			const variant = new Map([[heroKey, { ...heroType, variesBySegment: true }]]);
 			const shape = describeValueShape({
 				editorAlias: 'Umbraco.BlockList',
@@ -354,7 +346,7 @@ describe('property value shape', () => {
 				newKey: keys(),
 			});
 
-			expect((shape.example as any).expose).to.deep.equal([{ contentKey: 'key-1', culture: null, segment: 'vip' }]);
+			expect((shape.example as any).expose).to.deep.equal([{ contentKey: 'key-1', culture: null }]);
 		});
 
 		it('gives a block grid layout entry the full width and the block type areas', () => {

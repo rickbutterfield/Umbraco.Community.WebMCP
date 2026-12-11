@@ -34,11 +34,11 @@ In the Hints column, R is `readOnlyHint`, C is `consequentialHint` and U is `unt
 | `umbraco_get_document_state` | document workspace open | Key, variants, variant options (every culture, created or not), properties and current (unsaved) values | R, U |
 | `umbraco_set_document_name` | document workspace open | Set the name for a culture | none |
 | `umbraco_get_property_value_shape` | document workspace open | The stored format a property's value needs: editor, data type configuration, shape, example and allowed block types | R, U |
-| `umbraco_set_document_property_value` | document workspace open | Set a value by alias (stored format) | none |
+| `umbraco_set_document_property_value` | document workspace open | Set a value by alias (stored format). Refuses a property the user can't edit, such as a shared property without the permission to edit them; ignores `culture` and `segment` for a property that doesn't vary by them | none |
 | `umbraco_save_document` / `umbraco_save_and_publish_document` | document workspace open | Same as the buttons | C, U |
 | `umbraco_list_blocks` | document with a Block List or Block Grid property open | The blocks in a Block List or Block Grid property (keys, block types, values, settings, grid areas) and the block types that can be added | R, U |
 | `umbraco_add_block` | document with a Block List or Block Grid property open | Add a block of an allowed type, with values, at an index or in a Block Grid area | U |
-| `umbraco_set_block_values` | document with a Block List or Block Grid property open | Set a block's values or settings by its key (only settings for a Library block, Umbraco 19) | U |
+| `umbraco_set_block_values` | document with a Block List or Block Grid property open | Set a block's values or settings by its key (only settings for a Library block, Umbraco 19). Refuses a property the user can't edit | U |
 | `umbraco_remove_block` / `umbraco_move_block` | document with a Block List or Block Grid property open | Remove a block (with its area blocks), or move it to an index or into or out of a Block Grid area | U |
 | `umbraco_get_tool_description` | WebMCP surface enabled | A tool's full description (WebMCP gets the first sentence only) | R |
 
@@ -114,7 +114,11 @@ current user's permissions still apply. The host decides what to do with them; f
 - **Pick with `umbraco_select_picker_item`, not `umbraco_set_modal_value`.** Pickers keep their selection in their
   tree, so a changed modal value doesn't always reach them: Forms' Move to ignores it and keeps Move disabled. The
   tool selects through the tree's own selection, checks the picker's filter (such as folders only) and returns the
-  selection and buttons. Items inside a collapsed folder can still be picked by their unique.
+  selection and buttons. Items inside a collapsed folder can still be picked by their unique. A picker that keeps the
+  choice itself and clears the tree's selection gives an empty `selection` and a `note`; its buttons show whether the
+  pick took.
+  When the document picker browses into a node that has a collection (such as a blog), it shows the collection instead
+  of a tree, and the tool picks from the collection's page of items the same way.
 - **Sort with `umbraco_sort_modal_items`, not `umbraco_set_modal_value`.** Sort children (documents and media) keeps
   its order in the table you drag rows in, not in the modal's value, so a changed value is ignored and Sort saves the
   old order. The tool reorders the table as a drag does and marks every item as moved, so the modal's own Sort button

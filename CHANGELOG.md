@@ -49,9 +49,30 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - The benchmarks use Google's WebMCP polyfill 0.2.0 (`Tool` objects, `outputSchema`) and check results against each
   tool's `outputSchema`.
 
+### Fixed
+
+- `umbraco_set_document_property_value` and the block tools refuse to change a property the user can't edit, as the
+  editor shows it read-only, with an error that says why. Umbraco 19 lets only user groups with the permission to edit
+  shared properties change the culture-invariant properties of a document that varies by culture; without it the server
+  dropped the value and the save looked successful.
+- `umbraco_set_document_property_value` ignores a culture or segment passed for a property that doesn't vary by it, as
+  the other tools do. It used to store a value the server rejects on save. It also names the document's properties when
+  the alias is unknown.
+- `umbraco_save_document` and `umbraco_save_and_publish_document` add the notifications the backoffice showed to the
+  error when the server rejects a save, which carry its reason, in place of a bare "Error saving content".
+
 ### Removed
 
 - The fallbacks for `navigator.modelContext` and `unregisterTool`, which Chrome removed in versions 152 and 148.
+
+### Fixed
+
+- `umbraco_select_picker_item` returned an empty selection, with no explanation, from a picker that keeps the choice
+  itself and clears its tree's selection (as Forms 17.0's Move to does). The result now has a `note` saying so.
+- `umbraco_select_picker_item` failed with "This modal has no tree to pick from" once the document picker browsed
+  into a node that has a collection, such as the starter kit's Blog. It now picks from the collection the picker shows.
+- `umbraco_get_property_value_shape` said a multiple media picker "Holds one item" when its data type had no
+  `multiple` setting, such as the default Multiple Media Picker. Umbraco 19 no longer reads that setting.
 
 ## [1.0.0-alpha.2] - 2026-10-20
 

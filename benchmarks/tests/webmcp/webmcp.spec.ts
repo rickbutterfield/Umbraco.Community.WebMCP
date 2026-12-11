@@ -418,3 +418,35 @@ test('sorts the children of a document in the Sort children modal', async ({ pag
 		await umbracoApi.documentType.ensureNameNotExists(childTypeName);
 	}
 });
+
+test('picks a document from the collection a document picker shows', async ({ page, umbracoApi }) => {
+	// The starter kit's Blog has a collection, so the document picker shows its posts as a collection, not a tree
+	// By its fixed key: a fresh install names it "Single Document Picker", a site upgraded from 18 "Content Picker"
+	const contentPicker = await umbracoApi.dataType.get('fd1e0da5-5606-4862-b679-5d0cf3a52a59');
+	const documentTypeId = await umbracoApi.documentType.createDocumentTypeWithPropertyEditor(
+		documentTypeName,
+		contentPicker.name,
+		contentPicker.id,
+	);
+	const opened = await callWebMcp(page, 'umbraco_open_new_document', { documentTypeKey: documentTypeId });
+	expect(opened.error).toBeUndefined();
+	// The workspace renders after the tool returns
+	await expect.poll(async () => (await callWebMcp(page, 'umbraco_get_document_state')).properties?.length).toBe(1);
+	await page.locator('umb-input-document').getByRole('button', { name: /choose/i }).first().click();
+	await expect.poll(async () => (await callWebMcp(page, 'umbraco_list_modals')).length).toBeGreaterThan(0);
+	const { key } = (await callWebMcp(page, 'umbraco_list_modals')).at(-1);
+	const picker = page.locator('umb-document-picker-modal');
+	await picker.locator('#caret-button').first().click();
+	await page.getByRole('button', { name: 'Expand child items for Blog' }).last().click();
+	await expect(picker.locator('umb-collection')).toBeVisible();
+
+	// The error lists what the picker shows, once the collection has loaded its items
+	await expect
+		.poll(async () => (await callWebMcp(page, 'umbraco_select_picker_item', { key, name: 'No such post' })).error)
+		.toContain('My Blog Post');
+
+	const picked = await callWebMcp(page, 'umbraco_select_picker_item', { key, name: 'My Blog Post' });
+	expect(picked.selection).toEqual([{ unique: expect.any(String), name: 'My Blog Post' }]);
+	expect(picked.value.selection).toEqual([picked.selection[0].unique]);
+	expect(picked.buttons.find((button: any) => button.label === 'Choose').disabled).toBe(false);
+});
