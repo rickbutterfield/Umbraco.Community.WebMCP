@@ -3,6 +3,7 @@ import type { UmbWebMcpTool, UmbWebMcpToolCall } from '../model-context.ts';
 import { startOutcome } from '../outcome.ts';
 import { DOCUMENT_STATE_SCHEMA, OK_SCHEMA, SAVE_DOCUMENT_SCHEMA } from '../output-schemas.ts';
 import { toPlain, waitUntil, whenWorkspaceReady } from '../utils.ts';
+import { assertPropertyWritable } from './property-write-guard.ts';
 import {
 	configToObject,
 	describeValueShape,
@@ -33,8 +34,6 @@ const VARIANT_PROPERTIES = {
 	culture: { type: ['string', 'null'], description: 'The culture, for example en-US. Omit for invariant content.' },
 	segment: { type: ['string', 'null'], description: 'The segment. Omit unless the document type varies by segment.' },
 };
-
-const toVariantId = ({ culture, segment }: UmbVariantInput) => new UmbVariantId(culture ?? null, segment ?? null);
 
 const CULTURES_PROPERTY = {
 	cultures: {
@@ -242,6 +241,21 @@ export class UmbDocumentWebMcpToolset extends UmbControllerBase implements UmbWe
 					? { key: modal.key, value: toPlain(modal.getValue()), hint: 'Pass cultures to choose the variants.' }
 					: undefined,
 		};
+	}
+
+	/**
+	 * The workspace throws a bare "Error saving content" when the server rejects a save and keeps the reason to
+	 * itself; the backoffice shows it in a notification, so add the notifications the action showed to the error.
+	 */
+	async #rethrowWithNotifications(
+		error: unknown,
+		outcome: ReturnType<typeof startOutcome>,
+		signal?: AbortSignal,
+	): Promise<never> {
+		const { notifications } = await outcome.report({ settleMs: 300, signal });
+		const reasons = notifications.map((x) => [x.headline, x.message].filter(Boolean).join(': ')).filter(Boolean);
+		const message = error instanceof Error ? error.message : String(error);
+		throw reasons.length ? new Error(`${message} (${reasons.join('; ')})`) : error;
 	}
 
 	#getWorkspace() {
@@ -503,7 +517,7 @@ export class UmbDocumentWebMcpToolset extends UmbControllerBase implements UmbWe
 				name: 'umbraco_set_document_property_value',
 				title: 'Set document property value',
 				description:
-					'Sets a property value on the open document, by property alias. The value must be in the stored format of the property editor, which umbraco_get_property_value_shape describes. Does not save.',
+					'Sets a property value on the open document, by property alias. The value must be in the stored format of the property editor, which umbraco_get_property_value_shape describes. Culture and segment count only for a property that varies by them. Refuses a property the user has no permission to edit. Does not save.',
 				inputSchema: {
 					type: 'object',
 					properties: {
@@ -516,7 +530,24 @@ export class UmbDocumentWebMcpToolset extends UmbControllerBase implements UmbWe
 				outputSchema: OK_SCHEMA,
 				execute: async (input: UmbVariantInput & { alias: string; value: unknown }, call?: UmbWebMcpToolCall) => {
 					const workspace = await this.#getReadyWorkspace(call?.signal);
-					await workspace.setPropertyValue(input.alias, input.value, toVariantId(input));
+					const property = await workspace.structure.getPropertyStructureByAlias(input.alias);
+					if (!property) {
+						const aliases = (await workspace.structure.getContentTypeProperties()).map((x) => x.alias).join(', ');
+						throw new Error(`"${input.alias}" is not a property of this document. Properties: ${aliases || 'none'}.`);
+					}
+					// Culture and segment count only where the document and the property vary by them, as in the editor: a
+					// culture passed for a shared property would store a value the server rejects on save
+					const variesByCulture = workspace.getVariesByCulture() ?? false;
+					const dataset = new UmbVariantId(
+						variesByCulture ? (input.culture ?? null) : null,
+						workspace.getVariesBySegment() ? (input.segment ?? null) : null,
+					);
+					assertPropertyWritable(workspace.propertyWriteGuard, property, dataset, variesByCulture);
+					await workspace.setPropertyValue(
+						input.alias,
+						input.value,
+						dataset.toVariant(property.variesByCulture, property.variesBySegment),
+					);
 					return { ok: true };
 				},
 			},
@@ -535,7 +566,7 @@ export class UmbDocumentWebMcpToolset extends UmbControllerBase implements UmbWe
 						() => this.#getWorkspace().requestSave(),
 						selection,
 						call?.signal,
-					);
+					).catch((error) => this.#rethrowWithNotifications(error, outcome, call?.signal));
 					return { ...result, ...(await outcome.report()), state: await this.#getState() };
 				},
 			},
@@ -552,7 +583,11 @@ export class UmbDocumentWebMcpToolset extends UmbControllerBase implements UmbWe
 					const publishing = this.#publishing;
 					const selection = cultures?.length ? await this.#selectCultures(cultures, true) : undefined;
 					const outcome = startOutcome();
-					const result = await this.#runWithVariantDialog(() => publishing.saveAndPublish(), selection, call?.signal);
+					const result = await this.#runWithVariantDialog(
+						() => publishing.saveAndPublish(),
+						selection,
+						call?.signal,
+					).catch((error) => this.#rethrowWithNotifications(error, outcome, call?.signal));
 					return { ...result, ...(await outcome.report()), state: await this.#getState() };
 				},
 			},
