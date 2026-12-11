@@ -325,11 +325,6 @@ test('describes a block list value and saves the example it gives', async ({ pag
 });
 
 test('moves a form into a folder by picking the folder in the Move to picker', async ({ page, umbracoApi }) => {
-	// Forms 17.0.0's Move to leaves the form where it is, whether the folder is picked by this tool or by a click, so
-	// the last check fails. Playwright reports it if it starts passing, as after a Forms update.
-	// The test site stays on Forms 17.0.0, this line's floor. Forms 17.7.2 (on Umbraco 17.7.0) moves the form, and its
-	// picker keeps the tree's selection; checked on 10-12-2026
-	test.fail(true, "Forms 17.0.0's Move to doesn't move a form into the picked folder (fixed by Forms 17.7.2)");
 	const forms = new FormsApi(umbracoApi);
 	await forms.cleanUp(BENCH_FORM);
 	try {

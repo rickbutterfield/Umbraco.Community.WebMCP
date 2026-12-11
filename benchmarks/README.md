@@ -1,6 +1,7 @@
 # Benchmarks: with and without WebMCP
 
-Two measurements, both against the test site (`examples/Umbraco.Community.WebMCP.TestSite`, Umbraco CMS and Forms 18.2.1):
+Two measurements, both against the test site (`examples/Umbraco.Community.WebMCP.TestSite`, on this line Umbraco 17.7.0 and Forms
+17.7.2):
 
 - **Scripted** (`tests/scripted/`): five tests adapted from the CMS acceptance tests
   (`tests/Umbraco.Tests.AcceptanceTest/tests/DefaultConfig/Content/Content.spec.ts`) and three modelled on Umbraco
@@ -46,7 +47,12 @@ results for whether agents do better with WebMCP.
 2. Copy `.env.example` to `.env` and fill in the backoffice login. `.env` is git-ignored.
 3. `npm install`, then `npx playwright install chromium`. Google Chrome 149 or later must be installed too.
 
-The CMS test helpers are pinned to the test site's CMS version (`@umbraco-cms/acceptance-test-helpers` 18.2.1).
+The CMS test helpers are `@umbraco-cms/acceptance-test-helpers` 17.3.5.
+
+The test site runs above the package's floor (Umbraco 17.0.0). On 17.0.0 with SQLite, the site stops answering when a
+background job's lock times out under load ("database table is locked"), and Forms 17.0.0's Move to doesn't move a
+form. To check the package on 17.0.0 itself, set the test site's versions in `Directory.Packages.props` back to 17.0.0
+and run one browser project at a time; expect the Forms Move to test to fail.
 
 ## Running
 
