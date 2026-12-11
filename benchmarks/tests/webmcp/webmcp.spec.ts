@@ -402,10 +402,11 @@ test('sorts the children of a document in the Sort children modal', async ({ pag
 
 test('picks a document from the collection a document picker shows', async ({ page, umbracoApi }) => {
 	// The starter kit's Blog has a collection, so the document picker shows its posts as a collection, not a tree
-	const contentPicker = await umbracoApi.dataType.getByName('Content Picker');
+	// By its fixed key: a fresh install names it "Single Document Picker", a site upgraded from 18 "Content Picker"
+	const contentPicker = await umbracoApi.dataType.get('fd1e0da5-5606-4862-b679-5d0cf3a52a59');
 	const documentTypeId = await umbracoApi.documentType.createDocumentTypeWithPropertyEditor(
 		documentTypeName,
-		'Content Picker',
+		contentPicker.name,
 		contentPicker.id,
 	);
 	await callWebMcp(page, 'umbraco_open_new_document', { documentTypeKey: documentTypeId });
