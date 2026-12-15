@@ -1,7 +1,7 @@
 # Benchmarks: with and without WebMCP
 
-Two measurements, both against the test site (`examples/Umbraco.Community.WebMCP.TestSite`, Umbraco CMS and Forms 18.2.1 when
-the results in `RESULTS.md` were taken; the test site now runs 19.0.0):
+Two measurements, both against the test site (`examples/Umbraco.Community.WebMCP.TestSite`, Umbraco CMS and Forms 19.0.0
+for the results in `RESULTS.md`; [RESULTS-13-10-2026.md](RESULTS-13-10-2026.md) has the earlier run on 18.2.1):
 
 - **Scripted** (`tests/scripted/`): five tests adapted from the CMS acceptance tests
   (`tests/Umbraco.Tests.AcceptanceTest/tests/DefaultConfig/Content/Content.spec.ts`) and three modelled on Umbraco
@@ -40,7 +40,7 @@ results for whether agents do better with WebMCP.
    it SQLite hangs under repeated test load (see [RESULTS.md](RESULTS.md)). In PowerShell:
 
    ```powershell
-   $env:ConnectionStrings__umbracoDbDSN = 'Data Source=|DataDirectory|/Umbraco.sqlite.db;Foreign Keys=True;Pooling=True'
+   $env:ConnectionStrings__umbracoDbDSN = 'Data Source=|DataDirectory|/Umbraco19.sqlite.db;Foreign Keys=True;Pooling=True'
    dotnet run --launch-profile Umbraco.Web.UI
    ```
 
@@ -71,7 +71,8 @@ alone, rewriting each property's stored value, and with the block tools. Each ru
 calls and the characters of input an agent would write. On 20-10-2026: 5 calls and 1,794 characters, plus two keys no
 WebMCP tool returns, against 8 calls and 653 characters with the block tools.
 
-Agent settings: `BENCH_MODEL` (default `sonnet`) and `BENCH_MAX_USD`, the budget per run (default 1). The agent
+Agent settings: `BENCH_MODEL` (default `sonnet`) and `BENCH_MAX_USD`, the budget per run (default 1). `BENCH_CHANNEL`
+(`chrome`, the default, or `chrome-canary`) picks the Google Chrome channel for the agent and scripted runs alike. The agent
 runs outside the repo with only the one MCP server and no built-in tools, but your user-level `CLAUDE.md` still
 loads, for every variant alike. Chrome DevTools MCP runs with its usage statistics and CrUX lookups off.
 
