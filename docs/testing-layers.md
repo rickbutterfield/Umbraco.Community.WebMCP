@@ -47,10 +47,10 @@ The tools expose the backoffice's landmarks, the places a person navigates by, a
 
 - **Landmarks** are what a person sees: sections, sidebar menus, trees and workspaces (`umbraco_list_sections`,
   `umbraco_list_section_menu`, `umbraco_get_tree_items`, `umbraco_open_entity`). They come from the same extension
-  registry the UI renders from, so anything the backoffice can draw, the tools can find. These tools are
-  `readOnlyHint`.
-- **Controls** act: entity actions, create options, workspace buttons and modal buttons. Several change data and are
-  marked `consequentialHint`.
+  registry the UI renders from, so anything the backoffice can draw, the tools can find. The list and get tools are
+  `readOnlyHint`; opening an entity isn't, because it changes what's on screen.
+- **Controls** act: entity actions, create options, workspace buttons and modal buttons. Those that can publish,
+  unpublish, trash or delete are marked `consequentialHint`.
 - **What's available depends on where you are.** Workspace tools only exist while a workspace is open, and the
   document tools only in a document workspace.
 - **No new capabilities.** Every control runs the same code as the matching button, with the logged-in user's

@@ -29,22 +29,95 @@ export interface UmbWebMcpTool<TInput = any> {
 	execute(input: TInput, call?: UmbWebMcpToolCall): Promise<unknown>;
 }
 
-interface ModelContext {
-	registerTool(
-		tool: Omit<UmbWebMcpTool, 'execute'> & {
-			execute(input: object, client?: { signal?: AbortSignal }): Promise<unknown>;
-		},
-		options?: { signal?: AbortSignal },
-	): Promise<void> | void;
-	// Chrome 160 and later: tells agents to wait for tools that are still being registered.
+/**
+ * A tool as the hub hands it to WebMCP, whichever API registers it.
+ */
+interface UmbWebMcpRegistration {
+	name: string;
+	title?: string;
+	description: string;
+	inputSchema?: object;
+	outputSchema?: object;
+	annotations?: WebMCP.ToolAnnotations;
+	execute: WebMCP.ToolExecuteCallback;
+}
+
+/**
+ * What registers tools with WebMCP in this browser.
+ */
+interface UmbWebMcpRegistrar {
+	registerTool(registration: UmbWebMcpRegistration, options: { signal: AbortSignal }): Promise<void>;
+	/** Tells agents to wait for tools that are still being registered (Chrome 160 and later). */
 	waitForToolsUntil?(promise: Promise<unknown>): void;
 }
 
 /**
- * WebMCP, where the browser supports it: Chrome's own or a polyfill's.
+ * `window.toolManager`, which the WebMCP draft gave tool registration on 14-12-2026 (webmachinelearning/webmcp#416).
+ * No browser has it yet and webmcp-types doesn't declare it, so this follows the draft's IDL. Use webmcp-types'
+ * declaration once it has one.
  */
-export function getModelContext(): ModelContext | undefined {
-	return (document as any).modelContext;
+interface UmbToolManager {
+	registerTool(
+		tool: {
+			name: string;
+			execute: WebMCP.ToolExecuteCallback;
+			naturalLanguageProperties: {
+				title?: string;
+				description: string;
+				inputSchema: object;
+				outputSchema: object;
+				annotations?: WebMCP.ToolAnnotations;
+			};
+		},
+		options?: { signal?: AbortSignal },
+	): Promise<void>;
+	waitForToolsUntil?(promise: Promise<unknown>): void;
+}
+
+/** `window.toolManager` requires both schemas, so a tool without one gets these: no parameters, and any result. */
+const NO_INPUT_SCHEMA = { type: 'object', properties: {} };
+const ANY_OUTPUT_SCHEMA = {};
+
+/**
+ * WebMCP, where the browser supports it (Chrome's own or a polyfill's): `window.toolManager` where it exists, as the
+ * draft now has it, otherwise `document.modelContext`, as Chrome 149 and later have it.
+ */
+export function getWebMcpRegistrar(): UmbWebMcpRegistrar | undefined {
+	const toolManager = (window as { toolManager?: UmbToolManager }).toolManager;
+	if (typeof toolManager?.registerTool === 'function') {
+		return {
+			registerTool: ({ name, execute, title, description, inputSchema, outputSchema, annotations }, options) =>
+				toolManager.registerTool(
+					{
+						name,
+						execute,
+						naturalLanguageProperties: {
+							...(title === undefined ? {} : { title }),
+							description,
+							inputSchema: inputSchema ?? NO_INPUT_SCHEMA,
+							outputSchema: outputSchema ?? ANY_OUTPUT_SCHEMA,
+							annotations,
+						},
+					},
+					options,
+				),
+			waitForToolsUntil:
+				typeof toolManager.waitForToolsUntil === 'function'
+					? (promise) => toolManager.waitForToolsUntil!(promise)
+					: undefined,
+		};
+	}
+
+	const modelContext = document.modelContext;
+	if (!modelContext) return undefined;
+	return {
+		registerTool: async (registration, options) => modelContext.registerTool(registration, options),
+		// webmcp-types declares it on every ModelContext, but Chrome 159 and earlier don't have it
+		waitForToolsUntil:
+			typeof modelContext.waitForToolsUntil === 'function'
+				? (promise) => modelContext.waitForToolsUntil(promise)
+				: undefined,
+	};
 }
 
 /**
@@ -312,20 +385,20 @@ class UmbWebMcpToolHub {
 
 	/**
 	 * Tells agents to wait before they read the tool list, until the promise `settled` returns resolves and WebMCP has taken every
-	 * registration that is pending by then (`document.modelContext.waitForToolsUntil`, Chrome 160 and later). Chrome
-	 * stops waiting after 10 seconds.
+	 * registration that is pending by then (`waitForToolsUntil`, Chrome 160 and later). Chrome stops waiting after 10
+	 * seconds.
 	 */
 	#holdAgentsUntil(settled: () => Promise<unknown>) {
 		if (!this.#modelContextAttached) return;
-		const modelContext = getModelContext();
-		if (!modelContext?.waitForToolsUntil) return;
+		const registrar = getWebMcpRegistrar();
+		if (!registrar?.waitForToolsUntil) return;
 		this.#holding = true;
 		const ready = settled()
 			.catch(() => undefined)
 			.then(() => Promise.allSettled([...this.#pendingModelContextRegistrations]))
 			.finally(() => (this.#holding = false));
 		try {
-			modelContext.waitForToolsUntil(ready);
+			registrar.waitForToolsUntil(ready);
 		} catch (error) {
 			console.warn('[WebMCP] Could not ask agents to wait for the tools.', error);
 		}
@@ -385,15 +458,14 @@ class UmbWebMcpToolHub {
 	}
 
 	async #registerWithModelContext(tool: UmbWebMcpTool, schema: string) {
-		const modelContext = getModelContext();
-		if (!modelContext) return;
+		const registrar = getWebMcpRegistrar();
+		if (!registrar) return;
 
 		const controller = new AbortController();
 		this.#modelContextRegistrations.set(tool.name, { controller, schema });
 		let registered: Promise<unknown> | undefined;
 		try {
-			registered = Promise.resolve(
-				modelContext.registerTool(
+			registered = registrar.registerTool(
 				{
 					name: tool.name,
 					title: tool.title,
@@ -404,6 +476,7 @@ class UmbWebMcpToolHub {
 					// WebMCP serialises what this returns as JSON, so return the value itself, as outputSchema describes it
 					execute: async (input, client) => {
 						try {
+							// Polyfills may call without the options
 							return await this.call(tool.name, input, { signal: client?.signal });
 						} catch (error) {
 							// WebMCP reports a thrown error as a generic UnknownError, so the agent would never see why
@@ -412,7 +485,6 @@ class UmbWebMcpToolHub {
 					},
 				},
 				{ signal: controller.signal },
-				),
 			);
 			// Agents held by waitForToolsUntil wait for this, so they see the tool
 			this.#pendingModelContextRegistrations.add(registered);

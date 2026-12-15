@@ -1,7 +1,7 @@
-import { getModelContext, registerTools, umbWebMcpToolHub } from '../model-context.ts';
+import { getWebMcpRegistrar, registerTools, umbWebMcpToolHub } from '../model-context.ts';
 import type { UmbEntryPointOnInit, UmbEntryPointOnUnload } from '@umbraco-cms/backoffice/extension-api';
 
-// The WebMCP surface: registers the tools with document.modelContext. Served only when Umbraco:Community:WebMCP:ModelContext
+// The WebMCP surface: registers the tools with WebMCP (window.toolManager, or document.modelContext). Served only when Umbraco:Community:WebMCP:ModelContext
 // (or Enabled) allows it, separately from the tools themselves.
 
 let detach: (() => void) | undefined;
@@ -30,9 +30,9 @@ export const onInit: UmbEntryPointOnInit = (_host, extensionRegistry) => {
 		],
 		abortController.signal,
 	);
-	if (!getModelContext()) {
+	if (!getWebMcpRegistrar()) {
 		console.info(
-			'[WebMCP] document.modelContext is not available, so the tools are not registered with WebMCP. Enable chrome://flags/#enable-webmcp-testing for WebMCP.',
+			'[WebMCP] Neither window.toolManager nor document.modelContext is available, so the tools are not registered with WebMCP. Enable chrome://flags/#enable-webmcp-testing for WebMCP.',
 		);
 	}
 	// Umbraco:Community:WebMCP:DebuggingAnnotation, which the server puts on this entry point's manifest

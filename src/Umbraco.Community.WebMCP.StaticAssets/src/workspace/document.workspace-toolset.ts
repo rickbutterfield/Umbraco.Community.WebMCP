@@ -576,7 +576,8 @@ export class UmbDocumentWebMcpToolset extends UmbControllerBase implements UmbWe
 				title: 'Save document',
 				description:
 					'Saves the open document, as the Save button does, and returns any notifications it showed. Validation failures are returned as an error. For a document that varies by culture, pass cultures to save those variants; without them, the dialog to choose variants stays open and completed is false.',
-				annotations: { consequentialHint: true, untrustedContentHint: true },
+				// Not consequential: a save leaves the published version live, and Rollback can restore the version before it
+				annotations: { untrustedContentHint: true },
 				inputSchema: { type: 'object', properties: CULTURES_PROPERTY },
 				outputSchema: SAVE_DOCUMENT_SCHEMA,
 				execute: async ({ cultures }: { cultures?: Array<string> } = {}, call?: UmbWebMcpToolCall) => {
