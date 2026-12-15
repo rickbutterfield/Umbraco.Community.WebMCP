@@ -106,3 +106,17 @@ no longer tests the UI.
 - One login before an agent run failed with "database is locked" from SQLite; the runner's retry succeeded.
 - The scripted numbers come from a second scripted pass in the same session, run after the agent stage, because the
   first pass (241 of 241 passed) was run without the JSON reporter and recorded no times.
+
+## After trimming tool results (15-12-2026)
+
+The same day, after the change that keeps tool results under 8,000 characters, the five content tasks ran again for
+the two WebMCP variants (runs 4–6, same machine, model and Chrome). All 30 runs passed. The totals moved within run-to-run
+noise, so the tables above stand:
+
+| 5 content tasks | Before | After |
+|---|---|---|
+| With WebMCP, Playwright MCP | 45 turns, 104 s, $0.482 | 49 turns, 114 s, $0.465 |
+| With WebMCP, Chrome DevTools MCP | 45 turns, 83 s, $0.256 | 44 turns, 95 s, $0.267 |
+
+The trims matter for agents that cut long results, such as Google's WebMCP extension at 8,000 characters, rather than
+for Claude Code, which saw the results whole before and after.

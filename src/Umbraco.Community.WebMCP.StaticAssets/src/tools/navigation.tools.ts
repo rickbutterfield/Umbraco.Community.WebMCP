@@ -343,14 +343,14 @@ export function createNavigationTools(host: UmbControllerHost): Array<UmbWebMcpT
 			name: 'umbraco_search_entities',
 			title: 'Search the backoffice',
 			description:
-				'Finds documents, media, members, data types and other entities by name, with the same searches as the backoffice search, so the agent need not walk trees to find something. Returns each match with its entity type, key and path: open it with umbraco_navigate, or run its actions with umbraco_run_entity_action. The search index builds in the background after the site starts or is upgraded, so until then a search can miss things that exist: if it finds nothing you expect, walk the tree with umbraco_get_tree_items.',
+				'Finds documents, media, members, data types and other entities by name, with the same searches as the backoffice search, so the agent need not walk trees to find something. Returns each match with its entity type, key and path: open it with umbraco_navigate, or run its actions with umbraco_run_entity_action. Returns up to 5 matches from each search by default; more lists the searches that found others, so narrow by entityType or raise take. The search index builds in the background after the site starts or is upgraded, so until then a search can miss things that exist: if it finds nothing you expect, walk the tree with umbraco_get_tree_items.',
 			annotations: { readOnlyHint: true, untrustedContentHint: true },
 			inputSchema: {
 				type: 'object',
 				properties: {
 					query: { type: 'string', description: 'Text to search for, such as part of a name.' },
 					entityType: { type: 'string', description: 'Only return matches of this entity type, for example document.' },
-					take: { type: 'number', default: 10, description: 'The most matches to return from each provider.' },
+					take: { type: 'number', default: 5, description: 'The most matches to return from each provider.' },
 				},
 				required: ['query'],
 			},
@@ -372,6 +372,15 @@ export function createNavigationTools(host: UmbControllerHost): Array<UmbWebMcpT
 							required: ['provider', 'entityType', 'path'],
 						},
 					},
+					more: {
+						type: 'array',
+						description: 'Only when a search found more than take: how many more it found.',
+						items: {
+							type: 'object',
+							properties: { provider: { type: 'string' }, more: { type: 'number' } },
+							required: ['provider', 'more'],
+						},
+					},
 					errors: {
 						type: 'array',
 						description: 'Only when a search failed.',
@@ -384,9 +393,10 @@ export function createNavigationTools(host: UmbControllerHost): Array<UmbWebMcpT
 				},
 				required: ['matches'],
 			},
-			async execute({ query, entityType, take = 10 }: { query: string; entityType?: string; take?: number }) {
+			async execute({ query, entityType, take = 5 }: { query: string; entityType?: string; take?: number }) {
 				if (!query?.trim()) throw new Error('Pass some text to search for.');
 				const matches: Array<object> = [];
+				const more: Array<{ provider: string; more: number }> = [];
 				const errors: Array<{ provider: string; error: string }> = [];
 				await Promise.all(
 					globalSearchManifests.map(async (manifest) => {
@@ -395,6 +405,8 @@ export function createNavigationTools(host: UmbControllerHost): Array<UmbWebMcpT
 							const api = await getSearchProvider(manifest.meta?.searchProviderAlias);
 							const { data, error } = (await api?.search({ query, paging: { skip: 0, take } })) ?? {};
 							if (error) throw error;
+							const remaining = (data?.total ?? 0) - (data?.items.length ?? 0);
+							if (remaining > 0) more.push({ provider, more: remaining });
 							for (const item of data?.items ?? []) {
 								if (entityType && item.entityType !== entityType) continue;
 								const path = item.href ? toBackofficePath(item.href) : null;
@@ -415,7 +427,7 @@ export function createNavigationTools(host: UmbControllerHost): Array<UmbWebMcpT
 						}
 					}),
 				);
-				return errors.length ? { matches, errors } : { matches };
+				return { matches, ...(more.length ? { more } : {}), ...(errors.length ? { errors } : {}) };
 			},
 		},
 		{

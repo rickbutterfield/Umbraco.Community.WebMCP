@@ -89,10 +89,14 @@ const VALUE_SHAPE_SCHEMA = {
 			},
 			valueTypeName: { type: ['string', 'null'], description: 'Only with jsonSchema: the value type name in Umbraco.' },
 		allowedValues: { type: 'array' },
-		config: { type: 'object', description: 'The data type configuration by alias.' },
+		config: {
+			type: 'object',
+			description: 'The data type configuration by alias. For block editors, without blocks: blockTypes has them.',
+		},
 		blockTypes: {
 			type: 'array',
-			description: 'Only for block editors.',
+			description:
+				"Only for block editors: each block type with its element types and the rest of its settings from the data type, such as allowAtRoot, areas and columnSpanOptions.",
 			items: {
 				type: 'object',
 				properties: {
@@ -104,10 +108,14 @@ const VALUE_SHAPE_SCHEMA = {
 				},
 			},
 		},
-		currentValue: { description: 'Only when asked by alias.' },
+		currentValue: { description: 'Only with includeCurrentValue, when asked by alias.' },
 	},
 	required: ['dataTypeKey', 'editorAlias', 'editorUiAlias', 'shape', 'notes', 'inferred', 'config'],
 };
+
+/** Whether a block type setting says nothing: null, an empty string or an empty list. */
+const isEmptySetting = (value: unknown) =>
+	value === null || value === undefined || value === '' || (Array.isArray(value) && value.length === 0);
 
 /** A property of the open document, with the key of its data type. */
 interface UmbDocumentPropertyRef {
@@ -391,7 +399,9 @@ export class UmbDocumentWebMcpToolset extends UmbControllerBase implements UmbWe
 	 * Describes the stored value of a property of the open document, or of any data type, such as a block element type
 	 * property's: the editor, its configuration, the value's shape and an example.
 	 */
-	async #getPropertyValueShape(input: UmbVariantInput & { alias?: string; dataTypeKey?: string }) {
+	async #getPropertyValueShape(
+		input: UmbVariantInput & { alias?: string; dataTypeKey?: string; includeCurrentValue?: boolean },
+	) {
 		const workspace = this.#getWorkspace();
 		let property: UmbDocumentPropertyRef | undefined;
 		if (input.alias) {
@@ -439,6 +449,41 @@ export class UmbDocumentWebMcpToolset extends UmbControllerBase implements UmbWe
 			() => this.#getUmbracoValueSchema(dataTypeKey),
 		);
 
+		const blockTypes = elementTypes.size
+			? (Array.isArray(config.blocks) ? config.blocks : []).map((block: Record<string, unknown>) => {
+					const describe = (key: unknown) => {
+						const elementType = typeof key === 'string' ? elementTypes.get(key) : undefined;
+						return elementType
+							? {
+									alias: elementType.alias,
+									name: elementType.name,
+									variesByCulture: elementType.variesByCulture,
+									variesBySegment: elementType.variesBySegment,
+									// Without their configuration: ask for a property's dataTypeKey to get it
+									properties: elementType.properties.map((x) => ({
+										alias: x.alias,
+										name: x.name,
+										dataTypeKey: x.dataTypeKey,
+										editorAlias: x.editorAlias,
+										variesByCulture: x.variesByCulture,
+										variesBySegment: x.variesBySegment,
+									})),
+								}
+							: undefined;
+					};
+					const { label, contentElementTypeKey, settingsElementTypeKey, ...settings } = block;
+					return {
+						label: label || undefined,
+						contentElementTypeKey,
+						contentElementType: describe(contentElementTypeKey),
+						settingsElementTypeKey: settingsElementTypeKey || undefined,
+						settingsElementType: describe(settingsElementTypeKey),
+						// The rest of the block type's settings (allowAtRoot, areas, columnSpanOptions), leaving out empty ones
+						...Object.fromEntries(Object.entries(settings).filter(([, value]) => !isEmptySetting(value))),
+					};
+				})
+			: undefined;
+
 		return {
 			alias: property?.alias,
 			culture: property ? culture : undefined,
@@ -448,39 +493,11 @@ export class UmbDocumentWebMcpToolset extends UmbControllerBase implements UmbWe
 			editorAlias,
 			editorUiAlias,
 			...shape,
-			config,
-			blockTypes: elementTypes.size
-				? (Array.isArray(config.blocks) ? config.blocks : []).map((block: any) => {
-						const describe = (key: string | null | undefined) => {
-							const elementType = key ? elementTypes.get(key) : undefined;
-							return elementType
-								? {
-										alias: elementType.alias,
-										name: elementType.name,
-										variesByCulture: elementType.variesByCulture,
-										variesBySegment: elementType.variesBySegment,
-										// Without their configuration: ask for a property's dataTypeKey to get it
-										properties: elementType.properties.map((x) => ({
-											alias: x.alias,
-											name: x.name,
-											dataTypeKey: x.dataTypeKey,
-											editorAlias: x.editorAlias,
-											variesByCulture: x.variesByCulture,
-											variesBySegment: x.variesBySegment,
-										})),
-									}
-								: undefined;
-						};
-						return {
-							label: block.label || undefined,
-							contentElementTypeKey: block.contentElementTypeKey,
-							contentElementType: describe(block.contentElementTypeKey),
-							settingsElementTypeKey: block.settingsElementTypeKey || undefined,
-							settingsElementType: describe(block.settingsElementTypeKey),
-						};
-					})
-				: undefined,
-			currentValue: property ? (current?.value ?? null) : undefined,
+			// blockTypes carries the blocks, with their element types, so they aren't repeated here
+			config: blockTypes ? Object.fromEntries(Object.entries(config).filter(([key]) => key !== 'blocks')) : config,
+			blockTypes,
+			// umbraco_get_document_state returns every value, so repeat this one only when asked
+			currentValue: property && input.includeCurrentValue ? (current?.value ?? null) : undefined,
 		};
 	}
 
@@ -515,7 +532,7 @@ export class UmbDocumentWebMcpToolset extends UmbControllerBase implements UmbWe
 				name: 'umbraco_get_property_value_shape',
 				title: 'Get property value shape',
 				description:
-					"Describes the stored format of a property value, as umbraco_set_document_property_value takes it. Returns the property editor (editorAlias and editorUiAlias), the data type configuration, the shape of the value as a TypeScript type, an example, notes such as allowed values, limits and how to build blocks, and the current value. For block editors, blockTypes lists the allowed element types and their properties; pass a property's dataTypeKey to describe a block property. Editors it has no description for use the JSON Schema Umbraco gives for the editor (jsonSchema and valueTypeName, Umbraco 17.4+), and are otherwise described from the current value, with inferred true.",
+					"Describes the stored format of a property value, as umbraco_set_document_property_value takes it. Returns the property editor (editorAlias and editorUiAlias), the data type configuration, the shape of the value as a TypeScript type, an example, and notes such as allowed values, limits and how to build blocks. Pass includeCurrentValue for the current value as well. For block editors, blockTypes lists the allowed element types and their properties; pass a property's dataTypeKey to describe a block property. Editors it has no description for use the JSON Schema Umbraco gives for the editor (jsonSchema and valueTypeName, Umbraco 17.4+), and are otherwise described from the current value, with inferred true.",
 				annotations: { readOnlyHint: true, untrustedContentHint: true },
 				inputSchema: {
 					type: 'object',
@@ -526,12 +543,17 @@ export class UmbDocumentWebMcpToolset extends UmbControllerBase implements UmbWe
 							description:
 								"Instead of alias: a data type key, such as a block element type property's dataTypeKey from blockTypes.",
 						},
+						includeCurrentValue: {
+							type: 'boolean',
+							description: 'Also return the current value. umbraco_get_document_state returns every value already.',
+						},
 						...VARIANT_PROPERTIES,
 					},
 				},
 				outputSchema: VALUE_SHAPE_SCHEMA,
-				execute: (input: UmbVariantInput & { alias?: string; dataTypeKey?: string } = {}) =>
-					this.#getPropertyValueShape(input),
+				execute: (
+					input: UmbVariantInput & { alias?: string; dataTypeKey?: string; includeCurrentValue?: boolean } = {},
+				) => this.#getPropertyValueShape(input),
 			},
 			{
 				name: 'umbraco_set_document_property_value',

@@ -311,7 +311,9 @@ export class WebMcpFormsToolset extends UmbControllerBase {
 			.filter((setting) => setting.isMandatory && !setting.isReadOnly && !String(settings[setting.alias] ?? '').trim())
 			.map((setting) => setting.alias);
 		if (missing.length) {
-			throw new Error(`"${type.name}" needs these settings: ${missing.join(', ')}. Use umbraco_forms_list_workflow_types.`);
+			throw new Error(
+				`"${type.name}" needs these settings: ${missing.join(', ')}. Use umbraco_forms_list_workflow_types with workflowType for them.`,
+			);
 		}
 	}
 
@@ -890,18 +892,38 @@ export class WebMcpFormsToolset extends UmbControllerBase {
 				name: 'umbraco_forms_list_workflow_types',
 				title: 'List form workflow types',
 				description:
-					'Lists the workflow types a form can run, such as Send email, with their settings (alias, name, options, default and whether mandatory) and whether they are configured on this site.',
+					'Lists the workflow types a form can run, such as Send email, with the aliases of their mandatory settings and whether they are configured on this site. Pass workflowType for one type with all its settings (alias, name, options, default and whether mandatory).',
 				annotations: { readOnlyHint: true },
-				execute: async () =>
-					(await this.#getWorkflowTypes()).map((type) => ({
+				inputSchema: {
+					type: 'object',
+					properties: {
+						workflowType: {
+							type: 'string',
+							description: 'A workflow type name or alias, to get its settings. Omit to list every type.',
+						},
+					},
+				},
+				execute: async ({ workflowType } = {}) => {
+					const describeType = (type) => ({
 						name: type.name,
 						alias: type.alias,
 						description: type.description,
 						group: type.group || undefined,
 						configured: type.isConfigured,
 						configurationErrors: type.configurationErrors?.length ? type.configurationErrors : undefined,
-						settings: visibleSettings(type).map(describeSetting),
-					})),
+					});
+					if (workflowType) {
+						const type = await this.#findWorkflowType(workflowType);
+						return { ...describeType(type), settings: visibleSettings(type).map(describeSetting) };
+					}
+					// Every type's settings run past what an agent sees whole, so the list names only the mandatory ones
+					return (await this.#getWorkflowTypes()).map((type) => ({
+						...describeType(type),
+						mandatorySettings: visibleSettings(type)
+							.filter((setting) => setting.isMandatory)
+							.map((setting) => setting.alias),
+					}));
+				},
 			},
 			{
 				name: 'umbraco_forms_list_workflows',

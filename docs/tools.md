@@ -17,7 +17,7 @@ In the Hints column, R is `readOnlyHint`, C is `consequentialHint` and U is `unt
 | `umbraco_list_sections` | always | Sections the current user can access | R |
 | `umbraco_list_section_menu` | always | A section's sidebar menu items, with their tree alias or entity type | R |
 | `umbraco_get_tree_items` | always | Root entity and root items of a tree, or the children of an item | R, U |
-| `umbraco_search_entities` | always | Find entities by name with the backoffice search; returns their paths. Can miss items while the search index builds after startup or an upgrade | R, U |
+| `umbraco_search_entities` | always | Find entities by name with the backoffice search; returns their paths, up to 5 per search by default, and which searches found more. Can miss items while the search index builds after startup or an upgrade | R, U |
 | `umbraco_open_entity` | always | Open `section/{section}/workspace/{entityType}/edit/{unique}` | none |
 | `umbraco_run_entity_action` | always | Run an action from an entity's "..." menu by label, such as Trash; lists them without one | C |
 | `umbraco_run_create_option` | always | Run an option from an entity's Create dialog by label, such as New Form; lists them without one | none |
@@ -34,7 +34,7 @@ In the Hints column, R is `readOnlyHint`, C is `consequentialHint` and U is `unt
 | `umbraco_run_workspace_action` | any workspace open | Run a workspace footer button by label, such as Save; `umbraco_get_workspace_info` lists them | C |
 | `umbraco_get_document_state` | document workspace open | Key, variants, variant options (every culture, created or not), properties and current (unsaved) values | R, U |
 | `umbraco_set_document_name` | document workspace open | Set the name for a culture | none |
-| `umbraco_get_property_value_shape` | document workspace open | The stored format a property's value needs: editor, data type configuration, shape, example and allowed block types | R, U |
+| `umbraco_get_property_value_shape` | document workspace open | The stored format a property's value needs: editor, data type configuration, shape, example and allowed block types, and the current value on request | R, U |
 | `umbraco_set_document_property_value` | document workspace open | Set a value by alias (stored format). Refuses a property the user can't edit, such as a shared property without the permission to edit them; ignores `culture` and `segment` for a property that doesn't vary by them | none |
 | `umbraco_save_document` / `umbraco_save_and_publish_document` | document workspace open | Same as the buttons | U / C, U |
 | `umbraco_list_blocks` | document with a Block List or Block Grid property open | The blocks in a Block List or Block Grid property (keys, block types, values, settings, grid areas) and the block types that can be added | R, U |
@@ -83,6 +83,10 @@ current user's permissions still apply. The host decides what to do with them; f
 
 ## Behaviour
 
+- **Results stay under 8,000 characters.** Agents may not see a longer result whole: Google's example agent cuts results
+  at 8,000 characters. So `umbraco_search_entities` returns 5 matches from each search unless asked for more, and
+  `umbraco_get_property_value_shape` leaves out what other tools return. The end-to-end tests fail on any longer
+  result. Document state and block lists grow with the content, so very large Block Grids can still go over.
 - **Opening a workspace waits for it, and says what it added.** `umbraco_navigate`, the `umbraco_open_*` tools, and
   create options and entity actions that navigate wait until the workspace has loaded (up to 10 s), then return
   `workspaceReady` and `workspaceTools`: the tools that exist only while that workspace is open. Workspace tools are
@@ -110,8 +114,10 @@ current user's permissions still apply. The host decides what to do with them; f
 - **Ask for a value's format before setting it.** `umbraco_set_document_property_value` takes the stored format, which
   differs by editor. `umbraco_get_property_value_shape` returns the property's editor (`editorAlias`, `editorUiAlias`),
   its data type configuration, the shape as a TypeScript type, an example and notes, from the backoffice's own value
-  types and the data type at runtime. Block editors also get `blockTypes`, with each allowed element type's properties;
-  pass a property's `dataTypeKey` to describe it. Editors it has no description for (such as Image Cropper and Member Picker) return the JSON Schema Umbraco gives for the
+  types and the data type at runtime. Block editors also get `blockTypes`, with each allowed element type's properties
+  and the rest of the block type's settings (such as `allowAtRoot`, `areas` and `columnSpanOptions`), so `config`
+  leaves out `blocks`; pass a property's `dataTypeKey` to describe it. The current value comes back only with
+  `includeCurrentValue: true`, because `umbraco_get_document_state` already returns every value. Editors it has no description for (such as Image Cropper and Member Picker) return the JSON Schema Umbraco gives for the
   editor, as `jsonSchema` and `valueTypeName` with `inferred: false` (Umbraco 17.4 and later; the call is
   `GET /data-type/{id}/schema`, made only for these editors); the current value is the example. Editors with no schema
   either are described from the current value, with `inferred: true`. It covers text, rich text, media, content and multinode tree pickers, multi URL pickers, block list,

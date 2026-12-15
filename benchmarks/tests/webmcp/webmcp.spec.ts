@@ -172,7 +172,8 @@ test('sets question settings, conditions and workflows with the example Forms to
 
 		// Workflows
 		const types = await callWebMcp(page, 'umbraco_forms_list_workflow_types');
-		const sendEmail = types.find((x: any) => x.name === 'Send email');
+		expect(types.find((x: any) => x.name === 'Send email').mandatorySettings).toEqual(['Email', 'Subject', 'Message']);
+		const sendEmail = await callWebMcp(page, 'umbraco_forms_list_workflow_types', { workflowType: 'Send email' });
 		expect(sendEmail.settings.filter((x: any) => x.mandatory).map((x: any) => x.alias)).toEqual([
 			'Email',
 			'Subject',

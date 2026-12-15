@@ -35,6 +35,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Changed
 
+- `umbraco_search_entities` returns up to 5 matches from each search by default (it was 10), and `more` says which
+  searches found others, so results stay within what agents see whole. Pass `take` for more.
+- `umbraco_get_property_value_shape` returns the current value only with `includeCurrentValue: true`, since
+  `umbraco_get_document_state` already returns it. For block editors, each `blockTypes` entry carries the block type's
+  other settings (such as `allowAtRoot`, `areas` and `columnSpanOptions`), and `config` leaves out `blocks`. A Block
+  Grid's shape on the test site went from 8,628 to 4,435 characters.
 - `umbraco_save_document` is no longer marked `consequentialHint`. The hint now marks only tools that can publish,
   unpublish, trash or delete, as Google's WebMCP guidance recommends, so hosts that confirm every consequential call
   don't ask before each save. `umbraco_save_and_publish_document` and the tools whose effect depends on the input
