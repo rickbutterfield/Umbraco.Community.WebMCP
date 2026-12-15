@@ -74,7 +74,7 @@ backoffice's credentials, since Umbraco 19 signs in with a cookie and has no acc
 | `umbraco_forms_get_field_settings` | A question's settings, plus the settings, regex patterns and options its field type offers | R, U |
 | `umbraco_forms_set_field_settings` | Change mandatory, messages, regex, options or field type settings, after Forms validates them | U |
 | `umbraco_forms_set_condition` | Show or hide a question, group or workflow, or a page's buttons, by rules on other answers | none |
-| `umbraco_forms_list_workflow_types` | Workflow types, with their settings and whether they are configured | R |
+| `umbraco_forms_list_workflow_types` | Workflow types, with their mandatory settings and whether they are configured; one type's settings in full | R |
 | `umbraco_forms_list_workflows` | The form's workflows by stage (onSubmit, onApprove, onReject) | R, U |
 | `umbraco_forms_add_workflow` | Add a workflow to a stage with its settings, after Forms validates them | U |
 | `umbraco_forms_set_workflow` / `umbraco_forms_remove_workflow` | Change a workflow's name, settings, stage or active flag; remove it | U / none |
@@ -106,6 +106,9 @@ condition: it shows or hides the page's buttons, not the page.
   the workspace reload, check it has data again before setting values, or the backoffice fails with "Data is missing".
 - **Say what happened.** Return what the action changed, such as the saved state or where it navigated, so the agent
   doesn't need another call or a screenshot to check.
+- **Keep results under 8,000 characters.** Google's example agent cuts longer ones, so the agent sees a fragment. Page
+  long lists, and leave out what another tool already returns. `callTool` in `benchmarks/tests/webmcp-tools.ts` fails
+  a test on a longer result.
 - **Mark output containing editor-written content `untrustedContentHint`.** Anything an editor typed (names,
   property values, a modal's value) may contain text written to manipulate an agent. That includes tools that change
   data and return the result, such as a save that returns the saved values. Output made only of aliases, keys, flags

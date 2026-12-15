@@ -9,6 +9,12 @@ import { assertMatchesOutputSchema } from './output-schema';
 // reads their properties one by one. Chrome 158 still has `window` where they have `source`, and no outputSchema;
 // neither is read here.
 
+/**
+ * The longest tool result, as JSON, that an agent is sure to see whole. Google's example agent (webmcp-extension) cuts
+ * results at 8,000 characters, so a longer one fails the test: trim the tool rather than raise this.
+ */
+export const MAX_RESULT_CHARS = 8000;
+
 export async function webMcpToolNames(page: Page): Promise<Array<string>> {
 	return page.evaluate(async () =>
 		(await ((document as any).modelContext?.getTools() ?? [])).map((tool: any) => tool.name),
@@ -40,6 +46,10 @@ export async function callTool<T = any>(page: Page, name: string, input: object 
 		{ name, input },
 	);
 
+	const length = typeof result === 'string' ? result.length : JSON.stringify(result ?? null).length;
+	expect(length, `${name} returned ${length} characters, over the ${MAX_RESULT_CHARS} an agent may see`).toBeLessThanOrEqual(
+		MAX_RESULT_CHARS,
+	);
 	// WebMCP resolves with a string of JSON; pass anything else through
 	const value = typeof result === 'string' ? JSON.parse(result) : result;
 	assertMatchesOutputSchema(name, value, typeof outputSchema === 'string' ? JSON.parse(outputSchema) : outputSchema);
