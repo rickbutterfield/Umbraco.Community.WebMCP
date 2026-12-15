@@ -13,7 +13,8 @@
 // with a count of the tools called, is appended to results/agent.jsonl, and the full transcript is saved in
 // results/transcripts.
 //
-// Settings (environment or .env): URL, BENCH_MODEL (default sonnet), BENCH_MAX_USD per run (default 1).
+// Settings (environment or .env): URL, BENCH_MODEL (default sonnet), BENCH_MAX_USD per run (default 1), BENCH_CHANNEL
+// (chrome, the default, or chrome-canary).
 import 'dotenv/config';
 import { chromium } from '@playwright/test';
 import { spawnSync } from 'node:child_process';
@@ -37,6 +38,13 @@ const resultsDir = path.join(root, 'results');
 const storageState = path.join(root, 'playwright', '.auth', 'user.json');
 const model = process.env.BENCH_MODEL ?? 'sonnet';
 const maxUsd = process.env.BENCH_MAX_USD ?? '1';
+// The Google Chrome channel every variant drives, as Playwright names it; Chrome DevTools MCP names it differently
+const channel = process.env.BENCH_CHANNEL ?? 'chrome';
+const DEVTOOLS_CHANNELS = { chrome: 'stable', 'chrome-beta': 'beta', 'chrome-dev': 'dev', 'chrome-canary': 'canary' };
+if (!DEVTOOLS_CHANNELS[channel]) {
+	console.error(`BENCH_CHANNEL must be one of ${Object.keys(DEVTOOLS_CHANNELS).join(', ')}`);
+	process.exit(1);
+}
 const allCases = JSON.parse(readFileSync(path.join(import.meta.dirname, 'cases.json'), 'utf8'));
 const cases = args.cases ? allCases.filter((c) => args.cases.split(',').includes(c.id)) : allCases;
 const variants = args.variants.split(',');
@@ -68,7 +76,7 @@ function writeMcpConfig(file, name, packageArgs) {
 	);
 	return file;
 }
-const playwrightArgs = ['@playwright/mcp@0.0.83', '--headless', '--isolated', '--ignore-https-errors', '--browser', 'chrome', '--storage-state', storageState];
+const playwrightArgs = ['@playwright/mcp@0.0.83', '--headless', '--isolated', '--ignore-https-errors', '--browser', channel, '--storage-state', storageState];
 const webMcpBrowserConfig = path.join(resultsDir, 'playwright-mcp-webmcp.json');
 writeFileSync(webMcpBrowserConfig, JSON.stringify({ browser: { launchOptions: { args: [WEBMCP_FEATURES] } } }));
 const mcpConfigs = {
@@ -86,7 +94,7 @@ const mcpConfigs = {
 async function devtoolsMcpConfig() {
 	const profile = mkdtempSync(path.join(tmpdir(), 'umbraco-community-webmcp-devtools-'));
 	const { cookies, origins } = JSON.parse(readFileSync(storageState, 'utf8'));
-	const context = await chromium.launchPersistentContext(profile, { channel: 'chrome', headless: true, ignoreHTTPSErrors: true });
+	const context = await chromium.launchPersistentContext(profile, { channel, headless: true, ignoreHTTPSErrors: true });
 	await context.addCookies(cookies);
 	const page = context.pages()[0] ?? (await context.newPage());
 	for (const { origin, localStorage } of origins) {
@@ -97,6 +105,8 @@ async function devtoolsMcpConfig() {
 	const file = writeMcpConfig(path.join(resultsDir, 'mcp-webmcp-devtools.json'), 'chrome-devtools', [
 		'chrome-devtools-mcp@1.10.1',
 		'--headless',
+		'--channel',
+		DEVTOOLS_CHANNELS[channel],
 		'--userDataDir',
 		profile,
 		'--acceptInsecureCerts',
@@ -243,6 +253,7 @@ for (let run = Number(args.from); run <= Number(args.runs); run++) {
 			const record = {
 				at: new Date().toISOString(),
 				model,
+				channel,
 				case: benchCase.id,
 				variant,
 				run,

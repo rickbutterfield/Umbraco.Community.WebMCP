@@ -40,7 +40,7 @@ results for whether agents do better with WebMCP.
    it SQLite hangs under repeated test load (see [RESULTS.md](RESULTS.md)). In PowerShell:
 
    ```powershell
-   $env:ConnectionStrings__umbracoDbDSN = 'Data Source=|DataDirectory|/Umbraco.sqlite.db;Foreign Keys=True;Pooling=True'
+   $env:ConnectionStrings__umbracoDbDSN = 'Data Source=|DataDirectory|/Umbraco19.sqlite.db;Foreign Keys=True;Pooling=True'
    dotnet run --launch-profile Umbraco.Web.UI
    ```
 
@@ -71,7 +71,8 @@ alone, rewriting each property's stored value, and with the block tools. Each ru
 calls and the characters of input an agent would write. On 20-10-2026: 5 calls and 1,794 characters, plus two keys no
 WebMCP tool returns, against 8 calls and 653 characters with the block tools.
 
-Agent settings: `BENCH_MODEL` (default `sonnet`) and `BENCH_MAX_USD`, the budget per run (default 1). The agent
+Agent settings: `BENCH_MODEL` (default `sonnet`) and `BENCH_MAX_USD`, the budget per run (default 1). `BENCH_CHANNEL`
+(`chrome`, the default, or `chrome-canary`) picks the Google Chrome channel for the agent and scripted runs alike. The agent
 runs outside the repo with only the one MCP server and no built-in tools, but your user-level `CLAUDE.md` still
 loads, for every variant alike. Chrome DevTools MCP runs with its usage statistics and CrUX lookups off.
 

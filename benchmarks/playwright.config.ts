@@ -31,7 +31,8 @@ export default defineConfig({
 			dependencies: ['setup'],
 			use: {
 				...devices['Desktop Chrome'],
-				channel: 'chrome',
+				// BENCH_CHANNEL=chrome-canary benchmarks Chrome Canary instead of Stable
+				channel: process.env.BENCH_CHANNEL ?? 'chrome',
 				launchOptions: { args: ['--enable-features=WebMCP,WebMCPTesting'] },
 				ignoreHTTPSErrors: true,
 				storageState: STORAGE_STATE,
