@@ -1,6 +1,6 @@
 # Umbraco.AI Copilot frontend tools
 
-*Last checked: 07-10-2026, against Umbraco.AI on the `v18/dev` branch (released packages: Umbraco.AI.Agent.Copilot 18.1.1, Umbraco.AI.Agent.UI 18.2.0). Check against the current Umbraco.AI release before building on it.*
+*Last checked: 15-12-2026, against Umbraco.AI 19.0.1 (released packages: Umbraco.AI.Agent.Copilot 19.0.1, Umbraco.AI.Agent.UI 19.0.1). Check against the current Umbraco.AI release before building on it.*
 
 How the Umbraco.AI Copilot runs tools in the browser, and how this package's tools map onto them. For why this
 matters, see [Why WebMCP, beyond testing](why-webmcp.md#with-the-umbracoai-copilot).
@@ -31,35 +31,39 @@ way.
    messages. The server doesn't remember frontend tools; they arrive fresh every time.
 4. **Filter by permission on the server.** Each tool becomes a server-side function that the model can see. The
    server keeps a tool only if the agent's allowed tools include its name, or its allowed scopes include the tool's
-   `scope`, so the model never sees tools the agent hasn't been granted. The same manifests are listed in the agent
-   permissions screen, grouped by scope.
+   `scope`, and none of the user's groups denies that name or scope. So the model never sees tools the agent hasn't
+   been granted. When the chat has an entity in context, a tool whose scope is limited to certain entity types is
+   offered only for those. The same manifests are listed in the agent permissions screen, grouped by scope (a tool
+   without one goes under "general").
 5. **The model calls it, and the server stops.** The server-side function runs nothing. When it's invoked, it ends
-   the server's tool loop. If the model calls server tools and frontend tools in the same turn, the server runs its
-   own tools first, then stops.
+   the server's tool loop. If the model calls server tools and frontend tools in the same turn, the server should run
+   its own tools first, then stop; that follows from how the loop ends, but no test in Umbraco.AI covers it.
 6. **The run ends with an interrupt.** The server finishes the run with an interrupt whose reason is `tool_call`,
    with one entry per pending frontend call.
 7. **The browser picks it up.** A handler registered for the `tool_call` reason finds the frontend tool calls in the
    last assistant message and runs them. The reason string has to match exactly; otherwise the call falls through to
    the default handler and never runs.
-8. **Approve, then run.** Calls run one at a time:
-   - If the manifest has `approval`, the chat shows an Approve/Deny prompt first and waits. If the user denies, the
-     result is `{ error: "User cancelled the operation" }`.
-   - Otherwise the tool's API is loaded (and cached), the arguments are parsed, and `execute(args)` is awaited.
-   - A thrown error becomes an `{ error }` result instead of failing the run.
+8. **Approve, then run.** Calls run one at a time, and stopping the turn stops the ones still waiting:
+   - The tool's API is loaded (and cached) and the arguments are parsed.
+   - If the manifest has `approval` (`true` or a configuration object), the chat shows an Approve/Deny prompt and
+     waits. If the user denies, the result is `{ error: "User cancelled the operation" }`.
+   - Then `execute(args)` is awaited. A thrown error becomes an `{ error }` result instead of failing the run.
 9. **Resume.** Each result becomes a `tool` message linked by its call ID. When all calls have finished, the chat
    sends a new request with the history, results included, and the tool list again. The model carries on from
    there.
 
 ## Design points that matter
 
-- **Approval happens only in the browser.** The server knows about `isDestructive` only for permissions. The
-  Approve/Deny prompt belongs to the chat, so anything that calls a tool's `execute` directly, as exposing it on WebMCP
-  would, skips it.
+- **Approval of frontend tools happens only in the browser.** The server knows about a frontend tool's
+  `isDestructive` only for permissions. The Approve/Deny prompt belongs to the chat, so anything that calls a tool's
+  `execute` directly, as exposing it on WebMCP would, skips it. Server-side tools are different: destructive ones
+  have their own approval step on the server, and the Copilot doesn't offer them at all.
 - **Conditions aren't applied yet.** The Copilot's frontend tool manifests don't support conditions in this first
   version, so every registered tool is offered everywhere. A tool that should only exist while a workspace is open
   has to be added to and removed from the registry by hand.
-- **Calls run one after another, in the chat's context.** The tool API's host is the chat element, not a workspace.
-  The Copilot's entity tools reach the workspace through the Copilot's entity context.
+- **Calls run one after another, hosted by the Copilot, not a workspace.** The tool API's host is the Copilot's own
+  host element, at the level of the backoffice app. The Copilot's entity tools reach the workspace through its entity
+  adapter context.
 
 ## Mapping this package's tools
 
@@ -68,7 +72,7 @@ way.
 | `name` (for example `umbraco_open_entity`) | `meta.toolName`, which must match the name the model calls |
 | `description` | `meta.description` |
 | `inputSchema` | `meta.parameters` (required there; default to `{ type: "object" }`) |
-| `annotations.readOnlyHint` | A read `scope`, such as `backoffice-navigation`, that administrators grant per agent |
+| `annotations.readOnlyHint` | A read `scope` that administrators grant per agent: the built-in `navigation` scope, or a new one such as `backoffice-navigation`, which needs a scope class on the server to be grantable |
 | `annotations.consequentialHint` | `isDestructive: true` plus `approval: true`, so the chat asks first |
 | `execute(input)`, which returns a value | `api.execute(args)`, which returns a value that becomes the tool result |
 | Workspace tools appearing and disappearing through the tool hub | Registering and unregistering manifests as the hub changes, because conditions aren't applied yet |

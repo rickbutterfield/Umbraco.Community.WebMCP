@@ -1,7 +1,7 @@
 # Adding tools from a package
 
-*Last checked: 09-12-2026, against WebMCP (W3C Community Group draft of 02-10-2026) and Chrome's
-[WebMCP updates](https://developer.chrome.com/docs/ai/webmcp/updates) (26-11-2026). The annotation names come from
+*Last checked: 15-12-2026, against WebMCP (W3C Community Group draft of 14-12-2026) and Chrome's
+[WebMCP updates](https://developer.chrome.com/docs/ai/webmcp/updates) (updated 14-12-2026). The annotation names come from
 the draft and may change.*
 
 Packages add tools by registering toolset extensions. If this package isn't installed, nothing reads those manifests,
@@ -90,8 +90,9 @@ condition: it shows or hides the page's buttons, not the page.
   package uses the same verb-first shape (`umbraco_list_modals`, `umbraco_save_document`), so an agent scanning the
   tool list sees one pattern, and a `list_…` tool pairs with a `run_…` tool.
 - **Mark read-only tools `readOnlyHint`,** but only tools that change nothing, not even what's on screen.
-- **Mark a tool `consequentialHint` if any input can save, delete, move or publish.** Hosts such as the Copilot bridge
-  ask the editor to approve every call to a consequential tool, without looking at the input. So if a tool runs
+- **Mark a tool `consequentialHint` if any input can save, delete, move or publish.** A host may ask the
+  editor to approve every call to a consequential tool, without looking at the input, as the planned Copilot bridge
+  would. So if a tool runs
   Delete for one input and Cancel for another, mark it; if the harmless uses are common, split it into two tools and
   mark only the one that changes data. Tools that only stage edits in the open workspace, which the editor still has
   to save, aren't consequential. [Tools](tools.md#annotations) shows how this package applies the rule.

@@ -1,6 +1,6 @@
 # Umbraco MCP, WebMCP and Playwright: where each fits
 
-*Last checked: 13-10-2026, against WebMCP (W3C Community Group draft of 02-10-2026), Chrome 149+ (end to end in Chrome 154), the Umbraco Developer MCP README and this repo's benchmark ([benchmarks/RESULTS.md](../benchmarks/RESULTS.md)).*
+*Last checked: 15-12-2026, against WebMCP (W3C Community Group draft of 14-12-2026), Chrome 149+ (end to end in Chrome 154), the Umbraco Developer MCP README and this repo's benchmark ([benchmarks/RESULTS.md](../benchmarks/RESULTS.md)).*
 
 For uses beyond testing, see [Why WebMCP, beyond testing](why-webmcp.md).
 
@@ -117,7 +117,7 @@ The payoff we expected to be bigger is agent-driven work. Measured on short cont
 
 - **Reproducing an issue:** the agent calls named steps instead of reading snapshots and clicking.
 - **Smoke testing across version lines:** the agent reaches every tree, action and modal quickly, then spends its
-  effort on the UI it's checking. This needs the new backoffice, so Umbraco 16 and later.
+  effort on the UI it's checking. This needs the new backoffice and this package, so Umbraco 17 and later.
 - **Writing new specs:** the agent finds the real aliases first, then writes the page-object methods from facts.
 
 ### Costs
@@ -147,5 +147,6 @@ Picker modals are the main gap in the generic tools: setting the "Move to" picke
 selection, so agents moving a form still click. Drag-and-drop sort modals had the same gap: Sort children keeps its
 order in the table you drag rows in, so a changed value is ignored. `umbraco_select_picker_item` and
 `umbraco_sort_modal_items` now drive the picker's tree and the sort table themselves; the end-to-end tests in
-`benchmarks/tests/webmcp/` check both, but the agent benchmark hasn't been rerun since. The stronger case for the tools is the [Copilot bridge](why-webmcp.md#with-the-umbracoai-copilot):
-named tools with approval on consequential calls are safer for editors than an agent clicking, whatever the speed.
+`benchmarks/tests/webmcp/` check both, but the agent benchmark hasn't been rerun since. The stronger case for the tools is the planned [Copilot bridge](why-webmcp.md#with-the-umbracoai-copilot):
+named tools with approval on consequential calls would be safer for editors than an agent clicking, whatever the
+speed.

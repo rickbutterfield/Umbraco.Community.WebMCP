@@ -1,6 +1,6 @@
 # Why WebMCP, beyond testing
 
-*Last checked: 09-12-2026. The WebMCP maturity facts and the Umbraco.AI details change quickly; recheck them before relying on this page.*
+*Last checked: 15-12-2026, against WebMCP's implementation status and Umbraco.AI 19.0.1. The WebMCP maturity facts and the Umbraco.AI details change quickly; recheck them before relying on this page.*
 
 WebMCP lets an agent work inside the page someone already has open: as that person, on what they're looking at, with
 every change visible before it's saved. [Umbraco MCP, WebMCP and Playwright](testing-layers.md) covers testing; this
@@ -9,9 +9,10 @@ page covers everything else.
 ## What WebMCP gives any website
 
 - **Fewer steps.** The agent calls named, typed actions instead of reading screenshots or the accessibility tree and
-  guessing where to click. In this repo's benchmark that meant about 20% fewer turns and 10% lower cost on short
-  content tasks, at the same speed, with the gap growing on longer paths ([benchmarks/RESULTS.md](../benchmarks/RESULTS.md)).
-  It isn't a big win on simple flows; expect more on long or fragile ones, which haven't been measured yet.
+  guessing where to click. In this repo's benchmark ([benchmarks/RESULTS.md](../benchmarks/RESULTS.md)), short
+  content tasks got quicker but not cheaper: 108 s or 80 s against 123 s clicking, at $0.382 or $0.228 against
+  $0.178. On the Forms designer, with a small product toolset, the agent needed about half the turns and a third less
+  cost. The gain came with the longer path and a toolset written for that editor.
 - **No new login to set up.** Tools run in the user's existing session with their existing permissions. There's no
   API key, OAuth app or separate MCP server to run.
 - **The site decides what agents can do.** The site lists the actions it allows and marks the risky ones
@@ -54,7 +55,7 @@ That's almost exactly the shape of this package's tools, so the two can be bridg
 
 | Direction | How | Gain | Watch out for |
 |---|---|---|---|
-| **This package's tools in the Copilot** | Register a `uaiAgentFrontendTool` for each tool in the tool hub, mapping `inputSchema` to `parameters`. Map `readOnlyHint` to a read scope (for example `backoffice-navigation`), and `consequentialHint` to `isDestructive` plus `approval: true`. Workspace tools come and go, so register and unregister their manifests as the hub changes | The Copilot can move around the whole backoffice: sections, trees, any package's entity actions, create options and modals. Today it works on the selected entity. Administrators grant the new scopes per agent, as with any Copilot tool | Skip the document tools, which the Copilot's own entity tools (`set_value`, `save`, `save_and_publish`) already cover, with block-aware paths. Copilot tool names are snake_case without a prefix, so keep the `umbraco_` names |
+| **This package's tools in the Copilot** | Register a `uaiAgentFrontendTool` for each tool in the tool hub, mapping `inputSchema` to `parameters`. Map `readOnlyHint` to a read scope (the built-in `navigation`, or a new `backoffice-navigation` scope defined on the server), and `consequentialHint` to `isDestructive` plus `approval: true`. Workspace tools come and go, so register and unregister their manifests as the hub changes | The Copilot can move around the whole backoffice: sections, trees, any package's entity actions, create options and modals. Today it works on the selected entity. Administrators grant the new scopes per agent, as with any Copilot tool | Skip the document tools, which the Copilot's own entity tools (`set_value`, `save`, `save_and_publish`) already cover, with block-aware paths. Copilot tool names are snake_case without a prefix, so keep the `umbraco_` names |
 | **The Copilot's tools on WebMCP** | Observe `uaiAgentFrontendTool` manifests and register them in the tool hub | External agents (Gemini in Chrome, chrome-devtools-mcp, Playwright MCP) get the Copilot's content-editing tools | The Copilot's approval prompt lives in its chat UI. Calling `execute` directly skips it, so tools marked `approval` must not be exposed, or must get an equivalent confirmation |
 
 Longer term, two browser-tool contracts this similar suggest one shared extension type in the CMS, used by both the
@@ -73,11 +74,15 @@ already ships in the backoffice, so this tool layer is useful now, whether or no
   Copilot, agent tool permissions) are the safety boundary.
 - **Maturity.**
   - WebMCP is a W3C Community Group draft, not a standard.
-  - Chrome is the only browser that implements it, through an origin trial.
+  - Chrome implements it through an origin trial (Chrome 149+), and Edge has one too (Edge 150). The group's
+    [implementation status](https://github.com/webmachinelearning/webmcp/blob/main/implementation-status.md) also
+    lists Opera's AI, ChatGPT Desktop and Brave's Leo (from Brave 1.102.2, expected 05-01-2027). For Firefox and
+    Safari it lists only their standards positions.
   - The API is still changing in breaking ways. In 2026 it moved from `navigator` to `document` (removed in Chrome
     152), lost `unregisterTool` (Chrome 148), and changed what `getTools()` returns (Chrome 160, Stable on
     05-01-2027). See Chrome's [WebMCP updates](https://developer.chrome.com/docs/ai/webmcp/updates).
-  - As of October 2026, no mainstream agent calls WebMCP tools, apart from Google's plans for Gemini in Chrome.
+  - Agents that call WebMCP tools are only starting to appear, through the browser and desktop AI products listed
+    above. Chrome's own docs describe developer extensions for testing, separate from Gemini in Chrome.
   - This package marks its tools with WebMCP's `debugging` annotation by default, which general-purpose agents may use
     to leave them out. The editor-assistant use case needs `Umbraco:Community:WebMCP:DebuggingAnnotation` set to
     `false`.

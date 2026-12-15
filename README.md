@@ -1,4 +1,4 @@
-# Umbraco.Community.WebMCP (spike)
+# Umbraco.Community.WebMCP
 
 Development-only [WebMCP](https://developer.chrome.com/docs/ai/webmcp) tools for the Umbraco backoffice. Once you're logged
 in, the backoffice registers tools that an agent can call directly to navigate and arrange backoffice
@@ -45,7 +45,8 @@ On simple content tasks WebMCP makes an agent quicker but not cheaper, and saves
 editor like the Forms designer, with a small product toolset, it halves an agent's turns and cuts its cost by about a
 third, and cuts a scripted test's time by a third to a half. The client matters: Chrome DevTools MCP, which lists the
 page's tools when the agent asks, was the cheapest and fastest overall; Playwright MCP, which gives the agent every page
-tool as its own, rewrites its cached prompt whenever the tools change. Picker modals are the main gap.
+tool as its own, rewrites its cached prompt whenever the tools change. Picker modals were the main gap; the tools now
+include `umbraco_select_picker_item` and `umbraco_sort_modal_items` for them, but the benchmark hasn't been rerun since.
 
 ## Documentation
 
@@ -125,7 +126,8 @@ never loaded.
 ```
 
 The module exports `api`, a class whose `getTools()` returns the tools: each has a `name`, a `description` written for
-an agent, an optional JSON Schema `inputSchema`, optional `annotations`, and an `execute(input, call)` that returns a
+an agent, an optional JSON Schema `inputSchema`, an optional JSON Schema `outputSchema` for its result, optional
+`annotations`, and an `execute(input, call)` that returns a
 JSON-serialisable result.
 
 ```js
