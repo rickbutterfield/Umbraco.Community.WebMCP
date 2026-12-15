@@ -1,7 +1,7 @@
 # Tools
 
-*Last checked: 09-12-2026, against WebMCP (W3C Community Group draft of 02-10-2026) and Chrome's
-[WebMCP updates](https://developer.chrome.com/docs/ai/webmcp/updates) (26-11-2026). The annotation names come from
+*Last checked: 15-12-2026, against WebMCP (W3C Community Group draft of 14-12-2026) and Chrome's
+[WebMCP updates](https://developer.chrome.com/docs/ai/webmcp/updates) (updated 14-12-2026). The annotation names come from
 the draft and may change.*
 
 The tools this package registers, and how to call them. Most tools read the backoffice extension registry, so they
@@ -24,6 +24,7 @@ In the Hints column, R is `readOnlyHint`, C is `consequentialHint` and U is `unt
 | `umbraco_list_modals` | always | Open modals, with their data, value and buttons (id and label), and the items of a sort modal | R, U |
 | `umbraco_click_modal_button` | always | Click a modal button by id, or by label | C |
 | `umbraco_set_modal_value` | always | Change a modal's pending value | U |
+| `umbraco_select_picker_item` | always | Select an item in an open picker modal, such as Move to, by its unique or name, as clicking it in the picker's tree does | U |
 | `umbraco_sort_modal_items` | always | Put the items of a sort modal, such as Sort children, in a new order, as dragging them does | U |
 | `umbraco_submit_modal` / `umbraco_close_modal` | always | Submit or dismiss a modal through its context | C / none |
 | `umbraco_list_allowed_document_types` | Content section open | Allowed document types at root or under a parent | R, U |
@@ -49,8 +50,8 @@ toolset adds `umbraco_forms_*` tools for the form designer, listed in
 ## Annotations
 
 Annotations are hints to the agent and its host, not restrictions. The tools enforce nothing themselves, and the
-current user's permissions still apply. The host decides what to do with them; for example, the
-[Copilot bridge](umbraco-ai-copilot.md) asks the editor to approve consequential calls.
+current user's permissions still apply. The host decides what to do with them; for example, the planned
+[Copilot bridge](umbraco-ai-copilot.md) would ask the editor to approve consequential calls.
 
 - **`readOnlyHint`:** the tool only reads. It changes nothing, not even what's on screen.
 - **`consequentialHint`:** a call may save, delete, move or publish something. A tool is marked if *any* input can do
@@ -86,8 +87,8 @@ current user's permissions still apply. The host decides what to do with them; f
   another document, the tools change with it, and the open tools wait for that before returning `workspaceTools`.
 - **Actions report what happened.** `umbraco_run_entity_action`, `umbraco_run_workspace_action` and the document save
   tools return the `notifications` the backoffice showed during the action, and `navigatedTo` when the path changed.
-  Umbraco 18 shows no notification for routine saves, trashes or deletes, so the list is often empty; validation
-  failures come back as an error instead.
+  Umbraco 19 shows a notification when you publish or delete, but none for a plain save or a trash, so the list is
+  often empty; validation failures come back as an error instead.
 - **Modal buttons report the modal closing.** `umbraco_click_modal_button`, `umbraco_submit_modal` and
   `umbraco_close_modal` wait up to 2 s for the modal to close, then briefly for notifications, and return `closed`
   with them. A modal that stays open (a validation error, or a second step) returns `closed: false`.
@@ -183,7 +184,7 @@ the [README](../README.md#driving-it-from-claude-code) for agents.
   const result = JSON.parse(await modelContext.executeTool(tool, { treeAlias: 'Forms.Tree.Forms' }));
   ```
 
-  Chrome 155 deprecates passing the input as a JSON string, which Chrome 154 still needs;
+  Chrome 155 and later accept the input as an object; Chrome 154 needs a JSON string;
   `benchmarks/tests/webmcp-tools.ts` handles both. From Chrome 160, `getTools()` returns `Tool` objects: read their
   properties by name, because spreading, `JSON.stringify` and `structuredClone` don't copy them. The helper also checks
   each result against the tool's `outputSchema` when the browser exposes one. In a browser without WebMCP, such as Playwright's bundled
