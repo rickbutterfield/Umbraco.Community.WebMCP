@@ -1,7 +1,7 @@
 # Benchmarks: with and without WebMCP
 
-Two measurements, both against the test site (`examples/Umbraco.Community.WebMCP.TestSite`, Umbraco CMS and Forms 18.2.1 when
-the results in `RESULTS.md` were taken; the test site now runs 19.0.0):
+Two measurements, both against the test site (`examples/Umbraco.Community.WebMCP.TestSite`, Umbraco CMS and Forms 19.0.0
+for the results in `RESULTS.md`; [RESULTS-13-10-2026.md](RESULTS-13-10-2026.md) has the earlier run on 18.2.1):
 
 - **Scripted** (`tests/scripted/`): five tests adapted from the CMS acceptance tests
   (`tests/Umbraco.Tests.AcceptanceTest/tests/DefaultConfig/Content/Content.spec.ts`) and three modelled on Umbraco

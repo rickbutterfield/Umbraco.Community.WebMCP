@@ -1,6 +1,6 @@
 # Umbraco MCP, WebMCP and Playwright: where each fits
 
-*Last checked: 15-12-2026, against WebMCP (W3C Community Group draft of 14-12-2026), Chrome 149+ (end to end in Chrome 154), the Umbraco Developer MCP README and this repo's benchmark ([benchmarks/RESULTS.md](../benchmarks/RESULTS.md)).*
+*Last checked: 15-12-2026, against WebMCP (W3C Community Group draft of 14-12-2026), Chrome 149+ (benchmarked in Chrome Canary 161), the Umbraco Developer MCP README and this repo's benchmark ([benchmarks/RESULTS.md](../benchmarks/RESULTS.md)).*
 
 For uses beyond testing, see [Why WebMCP, beyond testing](why-webmcp.md).
 
@@ -112,8 +112,9 @@ headless CI, tree expansion races, and elements that steal clicks.
 The tools also age better than selectors. They read the manifests a product registers: tree aliases, entity types
 and action aliases. Those change only when the product changes, not when its markup does.
 
-The payoff we expected to be bigger is agent-driven work. Measured on short content tasks it was modest (see
-[What the benchmark showed](#what-the-benchmark-showed)), but these are the cases where it should grow:
+The bigger payoff is agent-driven work. Measured on short content tasks it was modest, but on the Forms designer and
+on sorting it was large (see [What the benchmark showed](#what-the-benchmark-showed)). These are the cases where it
+should grow further:
 
 - **Reproducing an issue:** the agent calls named steps instead of reading snapshots and clicking.
 - **Smoke testing across version lines:** the agent reaches every tree, action and modal quickly, then spends its
@@ -131,22 +132,25 @@ The payoff we expected to be bigger is agent-driven work. Measured on short cont
 
 ### What the benchmark showed
 
-On 13-10-2026, `benchmarks/` ran five CMS content tests and three Forms tests, scripted, and eight agent tasks (four
-content, four Forms), with and without WebMCP. Full numbers and method are in
+On 15-12-2026, `benchmarks/` ran five CMS content tests and three Forms tests, scripted, and nine agent tasks (five
+content, four Forms), with and without WebMCP, on Umbraco 19 and Chrome Canary 161. Full numbers and method are in
 [benchmarks/RESULTS.md](../benchmarks/RESULTS.md).
 
-- **Scripted tests:** using WebMCP only to navigate cut the step under test by 4% on content and 36% on Forms.
-  Doing everything through WebMCP cut it by 21% and 53%, but those tests no longer test the UI. All 240 runs passed.
-- **Agents (Claude Sonnet):** on content tasks, WebMCP made the agent quicker but not cheaper. On the Forms tasks,
-  with the example Forms toolset, it halved the turns and cut the cost by about a third, and building a form took a
-  quarter to a third of the turns. Which WebMCP client the agent uses changes the cost a lot.
+- **Scripted tests:** using WebMCP only to navigate cut the step under test by 20% on content, but made Forms tests
+  29% slower: clicking through Forms now takes under 3 s to create a form, so the tools' waits cost more than they
+  save. Doing everything through WebMCP cut it by 45% and 10%, but those tests no longer test the UI. 239 of 240 runs
+  passed.
+- **Agents (Claude Sonnet 5.5):** on the short content tasks, WebMCP saved little and cost more. Sorting children
+  defeated the clicking agent in all three runs, and every WebMCP run sorted them first time. On the Forms tasks, with
+  the example Forms toolset, it cut the turns by half or more and the cost by 11–42%, and building a form took a
+  quarter of the turns. Which WebMCP client the agent uses changes the cost a lot.
 
-**Verdict:** on short, well-trodden flows the tools don't justify themselves on speed or cost. On a complex editor
-they do, but the gain comes from a product toolset for that editor; the generic tools alone don't edit a form's design.
-Picker modals are the main gap in the generic tools: setting the "Move to" picker's value doesn't update its
-selection, so agents moving a form still click. Drag-and-drop sort modals had the same gap: Sort children keeps its
-order in the table you drag rows in, so a changed value is ignored. `umbraco_select_picker_item` and
-`umbraco_sort_modal_items` now drive the picker's tree and the sort table themselves; the end-to-end tests in
-`benchmarks/tests/webmcp/` check both, but the agent benchmark hasn't been rerun since. The stronger case for the tools is the planned [Copilot bridge](why-webmcp.md#with-the-umbracoai-copilot):
+**Verdict:** for scripted tests on short, well-trodden flows, the tools don't justify themselves on speed; they earn
+their place by removing flaky steps, not by saving seconds. For agents, they do: on a complex editor through a product
+toolset (the generic tools alone don't edit a form's design), and wherever the UI resists automation. Picker and
+sort modals were the gaps in the generic tools, because both keep their state in the UI rather than the modal's value.
+`umbraco_select_picker_item` and `umbraco_sort_modal_items` now drive the picker's tree and the sort table themselves:
+in the benchmark, every WebMCP run moved a form into a folder without a click and sorted children first time. The
+stronger case for the tools is the planned [Copilot bridge](why-webmcp.md#with-the-umbracoai-copilot):
 named tools with approval on consequential calls would be safer for editors than an agent clicking, whatever the
 speed.

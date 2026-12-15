@@ -10,9 +10,10 @@ page covers everything else.
 
 - **Fewer steps.** The agent calls named, typed actions instead of reading screenshots or the accessibility tree and
   guessing where to click. In this repo's benchmark ([benchmarks/RESULTS.md](../benchmarks/RESULTS.md)), short
-  content tasks got quicker but not cheaper: 108 s or 80 s against 123 s clicking, at $0.382 or $0.228 against
-  $0.178. On the Forms designer, with a small product toolset, the agent needed about half the turns and a third less
-  cost. The gain came with the longer path and a toolset written for that editor.
+  content tasks saved little and cost more: 75 s or 60 s against 71 s clicking, at $0.393 or $0.197 against $0.134.
+  On the Forms designer, with a small product toolset, the agent needed about half the turns or fewer and up to 42% less
+  cost. And where the UI resists automation, the tools make the task possible: the clicking agent never managed to
+  sort a page's children by dragging, while every WebMCP run did it first time.
 - **No new login to set up.** Tools run in the user's existing session with their existing permissions. There's no
   API key, OAuth app or separate MCP server to run.
 - **The site decides what agents can do.** The site lists the actions it allows and marks the risky ones

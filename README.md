@@ -22,31 +22,33 @@ Releases before this split, `1.0.0-alpha.1` and `1.0.0-alpha.2`, support Umbraco
 
 ## Benchmarks
 
-With and without WebMCP, measured on 13-10-2026 on one machine (Umbraco CMS and Forms 18.2.1, Chrome 154). See
+With and without WebMCP, measured on 15-12-2026 on one machine (Umbraco CMS and Forms 19.0.0, Chrome Canary 161). See
 [benchmarks/RESULTS.md](benchmarks/RESULTS.md) for per-test numbers and caveats, and
 [benchmarks/README.md](benchmarks/README.md) for the method.
 
-**Scripted Playwright tests**: total of the median times of the step under test, 10 runs of each test, all passing.
-
-| Tests | Without WebMCP (clicking) | WebMCP to navigate, clicks for the step under test | WebMCP only (no longer tests the UI) |
-|---|---|---|---|
-| 5 CMS content tests | 18.8 s | 18.0 s (−4%) | 14.8 s (−21%) |
-| 3 Forms tests | 17.8 s | 11.4 s (−36%) | 8.4 s (−53%) |
-
-**An agent doing a task** (Claude Sonnet in Chrome): 3 runs of each task; medians of turns and time, mean cost,
-totalled over four tasks. The Forms tasks use the example Forms toolset.
+**An agent doing a task** (Claude Sonnet 5.5 in Chrome): 3 runs of each task; medians of turns and time, mean cost,
+totalled over the tasks. The Forms tasks use the example Forms toolset.
 
 | Tasks | Without WebMCP (Playwright MCP, clicking) | With WebMCP, Playwright MCP | With WebMCP, Chrome DevTools MCP |
 |---|---|---|---|
-| 4 content tasks | 40 turns, 123 s, $0.178 | 34 turns, 108 s, $0.382 | 43 turns, 80 s, $0.228 |
-| 4 Forms tasks | 97 turns, 235 s, $0.558 | 44 turns, 148 s, $0.397 | 63 turns, 149 s, $0.375 |
+| 5 content tasks | 59 turns, 113 s, $0.254 (sorting failed 3 of 3) | 45 turns, 104 s, $0.482 | 45 turns, 83 s, $0.256 |
+| 4 Forms tasks | 107 turns, 167 s, $0.552 | 43 turns, 101 s, $0.492 | 55 turns, 100 s, $0.318 |
 
-On simple content tasks WebMCP makes an agent quicker but not cheaper, and saves scripted tests little. On a complex
-editor like the Forms designer, with a small product toolset, it halves an agent's turns and cuts its cost by about a
-third, and cuts a scripted test's time by a third to a half. The client matters: Chrome DevTools MCP, which lists the
-page's tools when the agent asks, was the cheapest and fastest overall; Playwright MCP, which gives the agent every page
-tool as its own, rewrites its cached prompt whenever the tools change. Picker modals were the main gap; the tools now
-include `umbraco_select_picker_item` and `umbraco_sort_modal_items` for them, but the benchmark hasn't been rerun since.
+**Scripted Playwright tests**: total of the median times of the step under test, 10 runs of each test.
+
+| Tests | Without WebMCP (clicking) | WebMCP to navigate, clicks for the step under test | WebMCP only (no longer tests the UI) |
+|---|---|---|---|
+| 5 CMS content tests | 11.5 s | 9.1 s (−20%) | 6.3 s (−45%) |
+| 3 Forms tests | 7.0 s | 9.0 s (+29%) | 6.3 s (−10%) |
+
+For agents, WebMCP now helps on all but the shortest content paths. Sorting children by dragging defeated the clicking
+agent in every run, while every WebMCP run sorted them first time; pickers no longer need clicks. On the Forms designer,
+with a small product toolset, WebMCP cuts an agent's turns by half or more and its cost by 11–42%. On short content
+tasks it saves little and costs more. The client matters: Chrome DevTools MCP, which lists the page's tools when the
+agent asks, was the cheapest and fastest overall; Playwright MCP, which gives the agent every page tool as its own,
+rewrites its cached prompt whenever the tools change. For scripted tests, navigating with the tools saves a fifth on
+content tests but no longer helps on Forms, where clicking has become quick. The October run, on Umbraco 18, is in
+[benchmarks/RESULTS-13-10-2026.md](benchmarks/RESULTS-13-10-2026.md).
 
 ## Documentation
 

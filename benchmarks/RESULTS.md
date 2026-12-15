@@ -1,104 +1,108 @@
-# Results, 13-10-2026
+# Results, 15-12-2026
 
-One machine (Windows 11), the test site (Umbraco CMS 18.2.1, Umbraco Forms 18.2.1, SQLite without `Cache=Shared`),
-Google Chrome 154. Agent runs used Claude Sonnet through Claude Code 2.1.296, with Playwright MCP 0.0.83 and Chrome
-DevTools MCP 1.10.1. Raw results and agent transcripts stay in `results/` (git-ignored); `npm run summarise` rebuilds
-the tables. See [README.md](README.md) for the method.
+One machine (Windows 11), the test site (Umbraco CMS 19.0.0, Umbraco Forms 19.0.0, SQLite without `Cache=Shared`),
+Chrome Canary 161.0.8219.0 (`BENCH_CHANNEL=chrome-canary`). Agent runs used Claude Sonnet 5.5 (`claude-sonnet-5-5`)
+through Claude Code 2.1.347, with Playwright MCP 0.0.83 and Chrome DevTools MCP 1.10.1. Raw results and agent
+transcripts stay in `results/` (git-ignored); `npm run summarise` rebuilds the tables. See [README.md](README.md) for
+the method. The previous run, on Umbraco 18.2.1 and Chrome 154, is in [RESULTS-13-10-2026.md](RESULTS-13-10-2026.md).
 
 ## Scripted: eight tests, 10 runs each per variant
 
-Every variant runs in Chrome with WebMCP switched on; only the Act step differs. Act time is the Act step alone, for
-passing runs. All 240 runs passed.
+Every variant runs in Chrome Canary with WebMCP switched on; only the Act step differs. Act time is the median of the
+Act step alone, for passing runs. 239 of 240 runs passed.
 
 | Test | Without WebMCP (`ui`) | WebMCP to navigate, clicks for the step (`hybrid`) | WebMCP only (`tools`) |
 |---|---|---|---|
-| Content: create empty content | 3.93 s | 3.64 s | 2.90 s |
-| Content: save and publish empty content | 3.78 s | 3.53 s | 3.10 s |
-| Content: create content | 4.03 s | 3.79 s | 3.00 s |
-| Content: rename content | 3.63 s | 3.55 s | 2.96 s |
-| Content: update content | 3.48 s | 3.50 s | 2.87 s |
-| Forms: create a form with a short answer field | 7.95 s | 4.02 s | 2.33 s |
-| Forms: delete a form | 1.90 s | 3.33 s | 3.60 s |
-| Forms: create a form with pages and groups | 7.94 s | 4.04 s | 2.48 s |
-| **5 content tests** | **18.8 s** | **18.0 s (−4%)** | **14.8 s (−21%)** |
-| **3 Forms tests** | **17.8 s** | **11.4 s (−36%)** | **8.4 s (−53%)** |
+| Content: create empty content | 2.37 s | 1.87 s | 1.24 s |
+| Content: save and publish empty content | 2.20 s | 1.75 s | 1.36 s |
+| Content: create content | 2.40 s | 1.95 s | 1.27 s |
+| Content: rename content | 2.17 s | 1.78 s | 1.22 s |
+| Content: update content | 2.31 s | 1.78 s (9 of 10 passed) | 1.25 s |
+| Forms: create a form with a short answer field | 2.82 s | 3.12 s | 1.58 s |
+| Forms: delete a form | 1.18 s | 2.60 s | 2.94 s |
+| Forms: create a form with pages and groups | 3.02 s | 3.30 s | 1.76 s |
+| **5 content tests** | **11.5 s** | **9.1 s (−20%)** | **6.3 s (−45%)** |
+| **3 Forms tests** | **7.0 s** | **9.0 s (+29%)** | **6.3 s (−10%)** |
 
-- **Content:** using WebMCP to get to the step under test saves a fraction of a second per test. The CMS test
-  helpers already make these short paths reliable.
-- **Forms:** the designer is where WebMCP pays off. Creating a form takes half the time with WebMCP navigating, and
-  under a third with the example Forms toolset doing the design.
-- **Deleting a form is slower with WebMCP** (3.3–3.6 s against 1.9 s). Clicking is two steps there, while the tools
-  wait for the confirmation modal to open and close before they return.
+- **Content:** using WebMCP to get to the step under test now saves about half a second per test (−20%), and doing
+  everything through the tools nearly halves the time.
+- **Forms: clicking is now fast, so navigating with the tools no longer pays.** Clicking through the Forms designer
+  takes 2.8–3.0 s to create a form, against 7.9 s on 13-10-2026, and Forms' hover-to-create menu opened first time in
+  every run (no fallbacks). The October times suggest that menu often missed and waited out its 4 s retry, but that
+  run's raw data no longer exists to confirm it. With clicking this quick, the tools' waits for the workspace to load
+  cost more than they save: `hybrid` is about 0.3 s slower to create a form. Doing the design through the example Forms
+  toolset (`tools`) still takes a little over half the time.
+- **Deleting a form is slower with WebMCP** (2.6–2.9 s against 1.2 s), as before: clicking is two steps, while the
+  tools wait for the confirmation modal to open and close before they return.
+- **The one failure** was a `hybrid` content update whose text box hadn't appeared within 5 s; the other nine runs of
+  that test passed, as did all ten in the earlier pass of the same session.
 
-## Agent: eight tasks, 3 runs each per variant
+## Agent: nine tasks, 3 runs each per variant
 
-Medians of turns and time, mean cost, per task. 71 of 72 runs passed.
+Medians of turns and time, mean cost, per task. 78 of 81 runs passed; all three failures were the clicking agent
+sorting children.
 
 | Task | Without WebMCP (Playwright MCP, clicking) | With WebMCP, Playwright MCP | With WebMCP, Chrome DevTools MCP |
 |---|---|---|---|
-| Create a page | 10 turns, 34 s, $0.047 | 10 turns, 28 s, $0.110 | 13 turns, 23 s, $0.066 |
-| Publish a page | 9 turns, 27 s, $0.039 | 7 turns, 24 s, $0.093 | 9 turns, 15 s, $0.047 |
-| Rename a page | 8 turns, 24 s, $0.029 | 8 turns, 25 s, $0.098 | 9 turns, 16 s, $0.052 |
-| Trash a page | 13 turns, 38 s, $0.062 | 9 turns, 31 s, $0.080 | 12 turns, 25 s, $0.064 |
-| **4 content tasks** | **40 turns, 123 s, $0.178** | **34 turns, 108 s, $0.382** | **43 turns, 80 s, $0.228** |
-| Build a form with three questions | 48 turns, 107 s, $0.290 (2 of 3 passed) | 11 turns, 43 s, $0.103 | 17 turns, 47 s, $0.106 |
-| Add a page to a form | 19 turns, 48 s, $0.113 | 10 turns, 30 s, $0.113 | 12 turns, 24 s, $0.078 |
-| Delete a form | 17 turns, 44 s, $0.080 | 12 turns, 36 s, $0.083 | 13 turns, 30 s, $0.074 |
-| Move a form into a folder | 13 turns, 37 s, $0.075 | 11 turns, 39 s, $0.098 | 21 turns, 47 s, $0.117 |
-| **4 Forms tasks** | **97 turns, 235 s, $0.558** | **44 turns, 148 s, $0.397** | **63 turns, 149 s, $0.375** |
-| **All eight** | **137 turns, 358 s, $0.736** | **78 turns, 256 s, $0.779** | **106 turns, 229 s, $0.603** |
+| Create a page | 10 turns, 18 s, $0.035 | 12 turns, 20 s, $0.118 | 10 turns, 16 s, $0.053 |
+| Publish a page | 7 turns, 17 s, $0.022 | 7 turns, 17 s, $0.097 | 7 turns, 12 s, $0.043 |
+| Rename a page | 8 turns, 13 s, $0.029 | 8 turns, 16 s, $0.094 | 9 turns, 14 s, $0.051 |
+| Trash a page | 12 turns, 24 s, $0.048 | 9 turns, 22 s, $0.084 | 9 turns, 19 s, $0.050 |
+| Sort a page's children | 22 turns, 42 s, $0.120 (0 of 3 passed) | 9 turns, 29 s, $0.089 | 10 turns, 22 s, $0.059 |
+| **5 content tasks** | **59 turns, 113 s, $0.254** | **45 turns, 104 s, $0.482** | **45 turns, 83 s, $0.256** |
+| Build a form with three questions | 57 turns, 70 s, $0.287 | 14 turns, 27 s, $0.167 | 15 turns, 26 s, $0.099 |
+| Add a page to a form | 20 turns, 31 s, $0.113 | 11 turns, 27 s, $0.181 | 16 turns, 24 s, $0.086 |
+| Delete a form | 17 turns, 37 s, $0.086 | 9 turns, 20 s, $0.071 | 11 turns, 22 s, $0.065 |
+| Move a form into a folder | 13 turns, 29 s, $0.066 | 9 turns, 26 s, $0.073 | 13 turns, 28 s, $0.068 |
+| **4 Forms tasks** | **107 turns, 167 s, $0.552** | **43 turns, 101 s, $0.492** | **55 turns, 100 s, $0.318** |
+| **All nine** | **166 turns, 281 s, $0.806** | **88 turns, 204 s, $0.975** | **100 turns, 183 s, $0.574** |
+
+The four content tasks the 13-10-2026 run also had (without sorting) total 37 turns, 71 s, $0.134 clicking; 36 turns,
+75 s, $0.393 with WebMCP through Playwright MCP; and 35 turns, 60 s, $0.197 through Chrome DevTools MCP.
 
 Mean tokens per run:
 
 | | Without WebMCP | With WebMCP, Playwright MCP | With WebMCP, Chrome DevTools MCP |
 |---|---|---|---|
-| Cache writes | 13.0k | 18.2k | 9.8k |
-| Cache reads | 280k | 162k | 211k |
-| Output | 1.2k | 0.8k | 1.5k |
+| Cache writes | 12.6k | 21.0k | 8.1k |
+| Cache reads | 256k | 166k | 184k |
+| Output | 1.3k | 0.8k | 1.3k |
 
-- **Content tasks:** with WebMCP the agent is quicker (108 s and 80 s against 123 s), but it costs more than
-  clicking: about twice as much through Playwright MCP, and a quarter more through Chrome DevTools MCP. These are
-  short paths, and a click is cheap.
-- **Forms tasks:** with the example Forms toolset, WebMCP halves the turns through Playwright MCP and cuts the cost by
-  about a third through either client. Building a form took a quarter to a third of the turns, under half the time
-  and about a third of the cost. Without WebMCP, one of the three form builds reported success but saved the dropdown's options
-  wrongly; the check through the Management API caught it.
-- **The client matters.** Playwright MCP gives the agent each page tool as one of its own tools, so every change to
-  the list (a workspace opening, a section change) rewrites the cached prompt: 18.2k cache-write tokens a run. Chrome
-  DevTools MCP keeps a fixed pair of tools (`list_webmcp_tools`, `execute_webmcp_tool`) and puts the page's tool list
-  in the conversation when the agent asks, so its cache writes (9.8k) are below clicking's. Its tool calls also return
-  quickly, with fewer page snapshots, which makes it the fastest variant on every content task. In exchange its agent
-  takes a few more turns.
-- **Agents ask for tools too early.** In 21 of 24 Chrome DevTools MCP runs, the agent listed the page's tools straight
-  after navigating, before the backoffice had registered them, got "No WebMCP tools available" and asked again.
-- **Pickers are the gap.** Moving a form into a folder is the one task where WebMCP doesn't help. Setting the value
-  of Forms' "Move to" picker modal doesn't update the picker's selection, so every WebMCP run fell back to clicking it
-  (1–2 clicks a run), and through Chrome DevTools MCP it took 20–22 turns against 13 clicking.
-- **Errors reach the agent.** Tools return their errors as results rather than throwing, because WebMCP reports a
-  thrown error as a generic `UnknownError`. In one run the agent asked for "Delete" on a form, got back the list of
-  the form's actions, and ran Trash.
+- **Sorting needs the tools.** The clicking agent failed to sort children in all three runs: it opened Sort children,
+  tried five or six drags each time, and reported that the order hadn't changed. Every WebMCP run sorted them first
+  time with `umbraco_sort_modal_items`, in 9–10 turns.
+- **Pickers are no longer the gap.** Moving a form into a folder took no clicks in any WebMCP run: each called
+  `umbraco_select_picker_item` once. Through Playwright MCP it took 9 turns against 13 clicking; through Chrome DevTools
+  MCP, 13 turns, against 20–22 on 13-10-2026.
+- **Forms tasks:** with the example Forms toolset, WebMCP cuts the turns by 60% through Playwright MCP and 49% through
+  Chrome DevTools MCP, and the time by 40% through either. Cost falls by 11% and 42%. Building a form takes a quarter of
+  the turns and well under half the time.
+- **Content tasks:** on the four original tasks, WebMCP saves little: Chrome DevTools MCP is 15% quicker and Playwright
+  MCP slightly slower, and both cost more than clicking (47% and nearly three times as much). Counting sorting, which
+  the clicking agent can't do, both WebMCP variants take 45 turns against 59.
+- **The client still decides the cost.** Playwright MCP gives the agent each page tool as its own, so every change to
+  the list rewrites the cached prompt (21.0k cache-write tokens a run). Chrome DevTools MCP keeps a fixed pair of tools
+  and lists the page's tools when asked (8.1k), and was the cheapest and fastest variant overall.
+- **Agents ask for tools too early far less often.** In 5 of 27 Chrome DevTools MCP runs a `list_webmcp_tools` call
+  came back empty because the backoffice hadn't registered its tools yet, against 21 of 24 on 13-10-2026; agents called
+  it once in most runs. That fits Chrome 160's `waitForToolsUntil`, which the package now calls, but the model and
+  Chrome changed too, so this run can't credit it alone.
 
 ## Verdict
 
-**Without a product toolset, on short flows,** WebMCP makes an agent somewhat quicker but not cheaper, and it saves
-scripted tests a fraction of a second. **With a product toolset, on a complex editor** like the Forms designer, it cuts
-an agent's turns sharply (a quarter to a third of the turns to build a form) and its cost by about a third, and it
-cuts a scripted Forms test's time by a third to a half. The WebMCP client decides much of the cost: one that lists the page's tools on request (Chrome
-DevTools MCP) was the cheapest and fastest overall here. The gaps are picker modals, and agents asking for tools before
-the backoffice has registered them.
+**For agents,** WebMCP now helps on everything but the shortest content paths. It makes possible what clicking can't
+do (sorting by drag), closes the picker gap, and with a product toolset cuts an agent's turns on the Forms designer by
+half or more and its cost by up to 42%. On short content tasks it saves little and costs more, especially through
+Playwright MCP. **For scripted tests,** using the tools to navigate saves a fifth on content tests but no longer helps
+on Forms, where clicking has become quick and reliable; doing the whole step through the tools is faster still, but
+no longer tests the UI.
 
 ## Caveats
 
 - Three runs per task per variant, one model, one machine: read the agent numbers as a direction.
+- Not comparable with 13-10-2026 line by line: the CMS (18.2.1 to 19.0.0), the browser (Chrome 154 to Canary 161), the
+  model and Claude Code all changed. Compare variants within one run.
 - Variants alternate order between rounds, so drift during the session doesn't favour one.
-- One login before an agent run timed out while the site's SQLite database was locked by a background job; the
-  session carried on from the next round, and the runner now retries the login once.
-
-## Environment finding: SQLite under repeated test load
-
-With the connection string's `Cache=Shared` (Umbraco's default for SQLite), the site hangs under repeated test load: a
-document request never finishes, and every later query times out after 30 s until the site is restarted. The
-benchmarks run without `Cache=Shared` (`ConnectionStrings__umbracoDbDSN` set without it). Even then, Umbraco's
-background cache sync sometimes logs "database is locked", and a request that lands at that moment can fail. The
-problem is in the CMS on SQLite, not in this package, and is worth reporting to the CMS team if it reproduces on a
-fresh site.
+- One login before an agent run failed with "database is locked" from SQLite; the runner's retry succeeded.
+- The scripted numbers come from a second scripted pass in the same session, run after the agent stage, because the
+  first pass (241 of 241 passed) was run without the JSON reporter and recorded no times.
