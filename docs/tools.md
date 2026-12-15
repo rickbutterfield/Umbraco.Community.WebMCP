@@ -36,7 +36,7 @@ In the Hints column, R is `readOnlyHint`, C is `consequentialHint` and U is `unt
 | `umbraco_set_document_name` | document workspace open | Set the name for a culture | none |
 | `umbraco_get_property_value_shape` | document workspace open | The stored format a property's value needs: editor, data type configuration, shape, example and allowed block types | R, U |
 | `umbraco_set_document_property_value` | document workspace open | Set a value by alias (stored format). Refuses a property the user can't edit, such as a shared property without the permission to edit them; ignores `culture` and `segment` for a property that doesn't vary by them | none |
-| `umbraco_save_document` / `umbraco_save_and_publish_document` | document workspace open | Same as the buttons | C, U |
+| `umbraco_save_document` / `umbraco_save_and_publish_document` | document workspace open | Same as the buttons | U / C, U |
 | `umbraco_list_blocks` | document with a Block List or Block Grid property open | The blocks in a Block List or Block Grid property (keys, block types, values, settings, grid areas) and the block types that can be added | R, U |
 | `umbraco_add_block` | document with a Block List or Block Grid property open | Add a block of an allowed type, with values, at an index or in a Block Grid area | U |
 | `umbraco_set_block_values` | document with a Block List or Block Grid property open | Set a block's values or settings by its key (only settings for a Library block, Umbraco 19). Refuses a property the user can't edit | U |
@@ -54,15 +54,20 @@ current user's permissions still apply. The host decides what to do with them; f
 [Copilot bridge](umbraco-ai-copilot.md) would ask the editor to approve consequential calls.
 
 - **`readOnlyHint`:** the tool only reads. It changes nothing, not even what's on screen.
-- **`consequentialHint`:** a call may save, delete, move or publish something. A tool is marked if *any* input can do
-  that. The four tools whose effect depends on the input are always marked, failing closed rather than guessing from
-  the input:
-  - `umbraco_run_entity_action`: Delete, Trash and Move change data; Reload doesn't.
-  - `umbraco_click_modal_button`: Delete or Submit change data; Cancel or Close don't.
+- **`consequentialHint`:** a call may publish, unpublish, trash or delete something: changes that other people see
+  straight away, or that are hard to undo. A plain save isn't marked, because the published version stays live and
+  Rollback restores the version before it. Google's [tool design
+  guidance](https://github.com/GoogleChromeLabs/webmcp-tools/tree/main/webmcp-skills) keeps the hint for actions like
+  these, because a host may ask before every call to a marked tool, and users stop reading prompts that come on every
+  step. A tool is marked if *any* input can do that. The five tools whose effect depends on the input are always
+  marked, failing closed rather than guessing from the input:
+  - `umbraco_run_entity_action`: Delete, Trash and Unpublish; Reload doesn't.
+  - `umbraco_click_modal_button`: a Delete or Publish confirmation; Cancel or Close don't.
   - `umbraco_submit_modal`: whatever opened the modal acts on the value.
-  - `umbraco_run_workspace_action`: Save, Save and publish, and Save and preview all persist.
-- **Not consequential:** tools that only change what's on screen. Navigating, opening, staging edits in the open
-  workspace (`umbraco_set_document_*`), choosing in a modal (`umbraco_select_picker_item`, `umbraco_set_modal_value`,
+  - `umbraco_run_workspace_action`: Save and publish; plain Save doesn't.
+  - `umbraco_create_document`: publishes when asked to.
+- **Not consequential:** saving the open document (`umbraco_save_document`), and tools that only change what's on
+  screen. Navigating, opening, staging edits in the open workspace (`umbraco_set_document_*`), choosing in a modal (`umbraco_select_picker_item`, `umbraco_set_modal_value`,
   `umbraco_sort_modal_items`), dismissing a modal and `umbraco_run_create_option`
   (which opens an unsaved workspace or a modal) change nothing until something is saved or submitted. Navigating away
   from unsaved changes shows the backoffice's own discard prompt. The block tools (`umbraco_add_block`,
@@ -157,8 +162,11 @@ current user's permissions still apply. The host decides what to do with them; f
 
 ## Calling tools
 
-The tools are registered with WebMCP (`document.modelContext`). This needs Chrome 149+ with WebMCP switched on; see
-the [README](../README.md#driving-it-from-claude-code) for agents.
+The tools are registered with WebMCP: through `window.toolManager` in a browser that has it, as the draft has done
+since 14-12-2026, and otherwise through `document.modelContext`, as Chrome 149+ does. No browser had
+`window.toolManager` on 15-12-2026, so this needs Chrome 149+ with WebMCP switched on; see the
+[README](../README.md#driving-it-from-claude-code) for agents. Listing and running tools stays on
+`document.modelContext` either way.
 
 - **WebMCP gets only the first sentence of each description,** with the full input schema. Clients such as Playwright
   MCP repeat every description in each page snapshot as well as in the agent's tool list, so full descriptions cost
@@ -169,7 +177,7 @@ the [README](../README.md#driving-it-from-claude-code) for agents.
   resolves with a JSON string. Each tool registers an `outputSchema` (Chrome 159+) for a successful call, offered with
   the `{ "error": "..." }` alternative. Where the result depends on the input, keys that only some inputs return are
   optional. `umbraco_get_tool_description` returns the schema too.
-- **Agents are asked to wait while tools register** (Chrome 160+, `document.modelContext.waitForToolsUntil`). Tools
+- **Agents are asked to wait while tools register** (Chrome 160+, `waitForToolsUntil`). Tools
   arrive after the backoffice starts, and change when the agent moves to another section or opens a workspace. So the
   package holds agents until registrations have settled, and for a workspace until it has registered its tools. Chrome
   stops waiting after 10 seconds. Chrome's guidance on when a page may call it is written for multi-page sites. In

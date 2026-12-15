@@ -30,8 +30,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
   arrived.
 - `Umbraco:Community:WebMCP:DebuggingAnnotation` (default `true`). Set it to `false` to leave WebMCP's `debugging`
   annotation off the tools, so general-purpose agents don't filter them out.
+- Tools register through `window.toolManager` in a browser that has it, as the WebMCP draft has done since
+  14-12-2026, and through `document.modelContext` otherwise. No browser had `window.toolManager` on 15-12-2026.
 
 ### Changed
+
+- `umbraco_save_document` is no longer marked `consequentialHint`. The hint now marks only tools that can publish,
+  unpublish, trash or delete, as Google's WebMCP guidance recommends, so hosts that confirm every consequential call
+  don't ask before each save. `umbraco_save_and_publish_document` and the tools whose effect depends on the input
+  (such as `umbraco_run_workspace_action`) are still marked.
 
 - **Breaking:** the package's major version now matches the Umbraco major it supports, with one branch per major:
   19.x supports Umbraco 19 only. `1.0.0-alpha.1` and `1.0.0-alpha.2` supported Umbraco 17 and 18; use 18.x or 17.x

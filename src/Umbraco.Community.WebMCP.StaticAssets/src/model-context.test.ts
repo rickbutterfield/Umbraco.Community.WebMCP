@@ -506,6 +506,110 @@ describe('UmbWebMcpToolHub', () => {
 		});
 	});
 
+	describe('with window.toolManager available, as the WebMCP draft has it', () => {
+		interface FakeToolManagerRegistration {
+			name: string;
+			naturalLanguageProperties: Omit<FakeRegistration, 'name' | 'signal' | 'execute'> & { title?: string };
+			signal?: AbortSignal;
+			execute(input: object, client?: { signal?: AbortSignal }): Promise<unknown>;
+		}
+
+		let registrations: Array<FakeToolManagerRegistration>;
+		let holds: Array<Promise<unknown>>;
+		let modelContext: ReturnType<typeof installFakeModelContext>;
+		let detach: () => void;
+
+		beforeEach(() => {
+			registrations = [];
+			holds = [];
+			// Browsers that move registration will keep document.modelContext for getTools, so install both
+			modelContext = installFakeModelContext({ attach: false, waitForToolsUntil: true });
+			Object.defineProperty(window, 'toolManager', {
+				configurable: true,
+				value: {
+					async registerTool(registration: FakeToolManagerRegistration, options?: { signal?: AbortSignal }) {
+						registrations.push({ ...registration, signal: options?.signal });
+					},
+					waitForToolsUntil: (promise: Promise<unknown>) => holds.push(promise),
+				},
+			});
+			detach = umbWebMcpToolHub.attachModelContext();
+		});
+
+		afterEach(() => {
+			detach();
+			modelContext.uninstall();
+			delete (window as any).toolManager;
+		});
+
+		it('registers with window.toolManager instead of document.modelContext', () => {
+			const name = uniqueName();
+			registerTools([tool(name, 1)], new AbortController().signal);
+
+			expect(registrations.some((x) => x.name === name)).to.equal(true);
+			expect(modelContext.registrations.some((x) => x.name === name)).to.equal(false);
+		});
+
+		it('groups the description, schemas and annotations as natural-language properties', () => {
+			const name = uniqueName();
+			const inputSchema = { type: 'object', properties: { key: { type: 'string' } } };
+			const outputSchema = { type: 'number' };
+			registerTools(
+				[
+					{
+						...tool(name, 1),
+						title: 'A title',
+						description: 'Does a thing. Then more.',
+						inputSchema,
+						outputSchema,
+						annotations: { readOnlyHint: true },
+					},
+				],
+				new AbortController().signal,
+			);
+
+			expect(registrations.find((x) => x.name === name)!.naturalLanguageProperties).to.deep.equal({
+				title: 'A title',
+				description: 'Does a thing.',
+				inputSchema,
+				outputSchema: {
+					anyOf: [outputSchema, { type: 'object', properties: { error: { type: 'string' } }, required: ['error'] }],
+				},
+				annotations: { debugging: true, readOnlyHint: true },
+			});
+		});
+
+		it('gives a tool without schemas the schemas window.toolManager requires', () => {
+			const name = uniqueName();
+			registerTools([tool(name, 1)], new AbortController().signal);
+
+			const { inputSchema, outputSchema } = registrations.find((x) => x.name === name)!.naturalLanguageProperties;
+			expect(inputSchema).to.deep.equal({ type: 'object', properties: {} });
+			expect(outputSchema).to.deep.equal({});
+		});
+
+		it('unregisters from window.toolManager when the registration aborts', () => {
+			const name = uniqueName();
+			const controller = new AbortController();
+			registerTools([tool(name, 1)], controller.signal);
+			controller.abort();
+
+			expect(registrations.find((x) => x.name === name)!.signal!.aborted).to.equal(true);
+		});
+
+		it('asks agents to wait through window.toolManager', () => {
+			expect(holds).to.have.length(1);
+			expect(modelContext.holds).to.have.length(0);
+		});
+
+		it('returns results to window.toolManager as values', async () => {
+			const name = uniqueName();
+			registerTools([tool(name, { ok: true })], new AbortController().signal);
+
+			expect(await registrations.find((x) => x.name === name)!.execute({})).to.deep.equal({ ok: true });
+		});
+	});
+
 	describe('the debugging annotation', () => {
 		let fake: ReturnType<typeof installFakeModelContext>;
 

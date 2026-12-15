@@ -14,7 +14,7 @@ Terms used across this repository's code and docs. Use these words, and only wit
 | **Surface** | One way the tools reach an agent: WebMCP or the Copilot bridge. Each surface has its own switch for whether it loads in production. |
 | **Landmarks and controls** | The mental model for the tools. Landmarks are where you can go (sections, menus, trees, workspaces); controls are what you can do there (entity actions, create options, workspace actions, modal buttons). A metaphor, not ARIA: these aren't ARIA landmark roles or HTML controls, though they play the same part for an agent that those play for a screen reader user. |
 | **Tool name** | `umbraco_<verb>_<thing>`, verb first, for example `umbraco_list_modals`. `scripts/check-tool-names.mjs` checks the shape and compares the set against `scripts/tool-names.json`. |
-| **Read-only / consequential** | The `readOnlyHint` and `consequentialHint` annotations: a tool that only reads, or one that changes data and should be confirmed. They're hints, not restrictions. |
+| **Read-only / consequential** | The `readOnlyHint` and `consequentialHint` annotations: a tool that only reads, or one that can publish, unpublish, trash or delete, and should be confirmed. They're hints, not restrictions. |
 
 ## Umbraco backoffice
 
@@ -35,7 +35,7 @@ Terms used across this repository's code and docs. Use these words, and only wit
 
 | Term | Meaning |
 |---|---|
-| **WebMCP** | The browser API (`document.modelContext`) for pages to offer tools to in-browser agents; a W3C Community Group draft. |
+| **WebMCP** | The browser API (`document.modelContext`, with registration moving to `window.toolManager` in the draft) for pages to offer tools to in-browser agents; a W3C Community Group draft. |
 | **Developer MCP** | Umbraco's server-side MCP server, which works against the Management API as an API user. See [Umbraco MCP, WebMCP and Playwright](testing-layers.md). |
 | **Frontend tool** | An Umbraco.AI Copilot tool that runs in the browser (`uaiAgentFrontendTool`). See [Umbraco.AI Copilot frontend tools](umbraco-ai-copilot.md). |
 | **Plan folder** | `docs/plans/<feature-slug>/`, where a feature's brief, design and plan live while it's planned and built. See `CLAUDE.md`. |

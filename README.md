@@ -79,7 +79,8 @@ served in the `Development` environment:
 ```
 
 - `Enabled` is the default for every surface.
-- `ModelContext` registers the tools with WebMCP (`document.modelContext`).
+- `ModelContext` registers the tools with WebMCP (`document.modelContext`, or the draft's `window.toolManager` in a
+  browser that has it).
 - `DebuggingAnnotation` (default `true`) marks the tools with WebMCP's `debugging` annotation. General-purpose agents,
   such as Gemini in Chrome, may leave debugging tools out; set it to `false` to offer the tools to them.
 
@@ -156,7 +157,7 @@ export class MyShopOrderToolset extends UmbControllerBase {
 export { MyShopOrderToolset as api };
 ```
 
-Prefix tool names with your package (`myshop_…`), and mark any tool that can save, delete, move or publish
+Prefix tool names with your package (`myshop_…`), and mark any tool that can publish, unpublish, trash or delete
 `consequentialHint`. [Adding tools from a package](docs/extending.md) has the full contract and guidelines. The test
 site's [Forms example](examples/Umbraco.Community.WebMCP.TestSite/wwwroot/App_Plugins/WebMcpFormsExample) is a
 complete toolset for the Forms designer in plain JavaScript: questions and their settings, conditions and workflows.

@@ -49,7 +49,8 @@ export { MyOrderWebMcpToolset as api };
 Each tool has a `name`, a `description` written for an agent, an optional JSON Schema `inputSchema`, an optional
 JSON Schema `outputSchema` for its result, optional `annotations` and an `execute(input, call)` that returns a
 JSON-serialisable result. Return the value itself, not a JSON string: WebMCP serialises it. `call.signal` aborts when the
-caller cancels; see the guidelines.
+caller cancels; see the guidelines. The draft's newer registration API, `window.toolManager`, needs both schemas,
+so a tool without them is registered as taking no parameters and returning any value.
 `src/Umbraco.Community.WebMCP.StaticAssets/src/workspace/document.workspace-toolset.ts` is a complete example.
 
 ## Example: the Forms designer
@@ -90,12 +91,12 @@ condition: it shows or hides the page's buttons, not the page.
   package uses the same verb-first shape (`umbraco_list_modals`, `umbraco_save_document`), so an agent scanning the
   tool list sees one pattern, and a `list_…` tool pairs with a `run_…` tool.
 - **Mark read-only tools `readOnlyHint`,** but only tools that change nothing, not even what's on screen.
-- **Mark a tool `consequentialHint` if any input can save, delete, move or publish.** A host may ask the
+- **Mark a tool `consequentialHint` if any input can publish, unpublish, trash or delete.** A host may ask the
   editor to approve every call to a consequential tool, without looking at the input, as the planned Copilot bridge
-  would. So if a tool runs
-  Delete for one input and Cancel for another, mark it; if the harmless uses are common, split it into two tools and
-  mark only the one that changes data. Tools that only stage edits in the open workspace, which the editor still has
-  to save, aren't consequential. [Tools](tools.md#annotations) shows how this package applies the rule.
+  would. So if a tool runs Delete for one input and Cancel for another, mark it; if the harmless uses are common,
+  split it into two tools and mark only the one that does the damage. A plain save isn't consequential, and nor are
+  tools that only stage edits in the open workspace. [Tools](tools.md#annotations) shows how this package applies the
+  rule.
 - **Run the backoffice's own code.** Call the same actions, repositories and contexts the UI uses, so tools respect
   permissions and do the same work as a click.
 - **Don't block on modals.** If a tool opens a modal, return before it closes, so the agent can drive it with the
@@ -121,5 +122,12 @@ condition: it shows or hides the page's buttons, not the page.
   schema or annotations, the name is registered with WebMCP again so agents see the change, and the old schema is restored when
   that registration goes. Each change refreshes the agent's tool list, so don't build descriptions from data that
   changes on every registration.
+- **Check your tools against Google's guidance.** Google's
+  [`build-webmcp-tools`](https://github.com/GoogleChromeLabs/webmcp-tools/tree/main/webmcp-skills) skill, which
+  installs into Claude Code and other coding agents, audits tools against its checklist: names and descriptions within
+  its character budgets, annotations and errors. [`webmcp-evals`](https://github.com/GoogleChromeLabs/webmcp-tools/tree/main/webmcp-evals)
+  checks whether a model picks the right tool and arguments from your descriptions alone, without a browser, which is
+  cheaper than running an agent against the site. Some of its rules are written for public websites rather than the
+  backoffice: this package keeps the `umbraco_` prefix even where that takes a name past its 30-character budget.
 
 The toolset types are at version 0.x and may change before 1.0.

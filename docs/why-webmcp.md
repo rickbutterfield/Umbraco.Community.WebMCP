@@ -81,7 +81,10 @@ already ships in the backoffice, so this tool layer is useful now, whether or no
     Safari it lists only their standards positions.
   - The API is still changing in breaking ways. In 2026 it moved from `navigator` to `document` (removed in Chrome
     152), lost `unregisterTool` (Chrome 148), and changed what `getTools()` returns (Chrome 160, Stable on
-    05-01-2027). See Chrome's [WebMCP updates](https://developer.chrome.com/docs/ai/webmcp/updates).
+    05-01-2027). On 14-12-2026 the draft moved tool registration to a new `window.toolManager`
+    ([webmcp#416](https://github.com/webmachinelearning/webmcp/pull/416)); no browser had it on 15-12-2026, and this
+    package uses it where it exists. See Chrome's
+    [WebMCP updates](https://developer.chrome.com/docs/ai/webmcp/updates).
   - Agents that call WebMCP tools are only starting to appear, through the browser and desktop AI products listed
     above. Chrome's own docs describe developer extensions for testing, separate from Gemini in Chrome.
   - This package marks its tools with WebMCP's `debugging` annotation by default, which general-purpose agents may use
