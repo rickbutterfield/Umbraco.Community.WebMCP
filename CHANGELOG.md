@@ -76,7 +76,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - `umbraco_run_entity_action` and `umbraco_run_create_option` wait until every action's conditions have answered
   before listing or running one. They used to stop after 200 ms without a change, so on a busy machine a document's
   actions that depend on user permissions, such as Trash and Sort children, were missing and the tools said they weren't
-  available.
+  available. Umbraco 19 only: the backoffice API it waits on doesn't exist in Umbraco 18 or 17, so those lines keep the
+  200 ms wait.
 
 ### Removed
 
