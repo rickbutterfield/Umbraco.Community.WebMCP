@@ -120,3 +120,54 @@ noise, so the tables above stand:
 
 The trims matter for agents that cut long results, such as Google's WebMCP extension at 8,000 characters, rather than
 for Claude Code, which saw the results whole before and after.
+
+## Flakiness: six CMS tests, 25 runs each per variant (16-12-2026)
+
+Does getting to the step under test with WebMCP make a flaky scripted test steadier? Six tests from the CMS acceptance
+suite (Umbraco-CMS at `5750f535db4`), each one the CMS team has had to fix for flakiness since mid-2025, adapted in
+`tests/flaky/flaky.spec.ts`. Each runs two ways, differing only before the step under test: `ui` clicks there as the
+CMS test does, `hybrid` opens the screen or modal with a tool (`umbraco_run_entity_action`,
+`umbraco_select_picker_item`, `umbraco_open_new_document`), and the step itself is clicked in both. Every test ran 25
+times per variant at normal speed, then 25 times with the page's CPU slowed 6× through the DevTools protocol
+(`FLAKY_CPU_THROTTLE=6`) to stand in for a busy CI agent. No retries. Same machine and test site, Google Chrome
+159.0.8154.59; `node flaky-summary.mjs results/flaky-normal.json results/flaky-throttle6.json` rebuilds the table.
+
+| Test | Normal: `ui` | Normal: `hybrid` | 6× CPU: `ui` | 6× CPU: `hybrid` |
+|---|---|---|---|---|
+| Rename a data type folder | 0 of 25 failed | 0 of 25 | **25 of 25** | 0 of 25 |
+| Move a data type to a folder | 0 of 25 | 0 of 25 | **25 of 25** | 0 of 25 |
+| Trash content that has a reference | 0 of 25 | 0 of 25 | 3 of 25 | 7 of 25 |
+| Sort children by dragging | 1 of 25 | 0 of 25 | 6 of 25 | 8 of 25 |
+| Sort children by name | 0 of 25 | 0 of 25 | 9 of 25 | 7 of 25 |
+| Create content with a media picker (control) | 0 of 25 | 0 of 25 | 6 of 25 | 1 of 25 |
+| **All six** | **1 of 150** | **0 of 150** | **74 of 150** | **23 of 150** |
+
+Median test time at normal speed was 4.1–5.3 s clicking and 4.0–5.2 s with the tools; the tools saved about a second
+on the two data type tests and nothing on the rest.
+
+- **At normal speed none of these tests is flaky any more.** One failure in 300 runs: a clicked drag in "sort children
+  by dragging" that left the order unchanged. The CMS team's fixes have held on this machine.
+- **97 of the 98 failures were in getting to the step, not in the step under test,** in both variants. Load shows up
+  in navigation, not where the tests look.
+- **Where clicking hits a fixed limit, the tools remove it.** With the CPU slowed, the Data Types tree's root caret
+  never appeared within the helper's 5 s (`openCaretButtonForName`), so clicking failed all 50 runs of the two data
+  type tests. The tools don't need the tree, and all 50 passed.
+- **Elsewhere the tools traded one race for another.** The clicking failures in the content tests were tree items or
+  the Create action not appearing within 5–10 s. Across those four tests the tools runs failed as often (23 against 24 in
+  100 runs), 22 of them for a reason in this package: `umbraco_run_entity_action` stops collecting a document's actions once they have been
+  quiet for 200 ms (`waitForQuiet`, `src/utils.ts:47`). Slowed down, the permission checks take longer than that, so the
+  tool reported `"Trash" is not available for this entity. Available: Reload children.` The one `hybrid` failure in the
+  control was the tools not yet registered when the test called `umbraco_open_new_document`.
+- **The control behaved like the rest:** its failures were also in getting there, so it doesn't separate product
+  timing from navigation as intended.
+
+**Verdict:** using the tools to get to the step makes a scripted test steadier only where the clicked route has a hard
+timeout the tools skip, as with the Data Types tree. Otherwise it moves the flakiness into the tools, which wait on the
+same slow backoffice through fixed windows of their own. Fixing `umbraco_run_entity_action` to wait until every action's
+conditions have resolved, rather than for a quiet spell, should remove most of the 23 `hybrid` failures; that needs a
+rerun to show.
+
+Caveats: one fast machine with throttled CPU is not a loaded Windows CI agent; the throttle slows the page, not the
+server; 25 runs per cell can't tell 3 failures from 7 with confidence, but can tell 0 from 25. The trash test's
+reference check uses the CMS repo's own locators, because the published 19.0.0 test helpers predate Umbraco 19's
+references modal, and the media picker test falls back to this site's "Media Picker" data type.
