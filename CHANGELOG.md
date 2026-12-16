@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+## [17.0.0-alpha.1] - 2026-12-16
+
 ### Added
 
 - Every tool registers an `outputSchema` (Chrome 159+), so agents know what it returns; `umbraco_get_tool_description`
@@ -81,6 +83,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - The `Umbraco:Community:WebMCP:Enabled` and `Umbraco:Community:WebMCP:ModelContext` settings. By default the tools are
   only served in the `Development` environment.
 
-[Unreleased]: https://github.com/rickbutterfield/Umbraco.Community.WebMCP/compare/release-1.0.0-alpha.2...HEAD
+[Unreleased]: https://github.com/rickbutterfield/Umbraco.Community.WebMCP/compare/release-17.0.0-alpha.1...HEAD
+[17.0.0-alpha.1]: https://github.com/rickbutterfield/Umbraco.Community.WebMCP/compare/release-1.0.0-alpha.2...release-17.0.0-alpha.1
 [1.0.0-alpha.2]: https://github.com/rickbutterfield/Umbraco.Community.WebMCP/compare/release-1.0.0-alpha...release-1.0.0-alpha.2
 [1.0.0-alpha]: https://github.com/rickbutterfield/Umbraco.Community.WebMCP/tree/release-1.0.0-alpha
