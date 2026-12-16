@@ -161,13 +161,41 @@ on the two data type tests and nothing on the rest.
 - **The control behaved like the rest:** its failures were also in getting there, so it doesn't separate product
   timing from navigation as intended.
 
-**Verdict:** using the tools to get to the step makes a scripted test steadier only where the clicked route has a hard
-timeout the tools skip, as with the Data Types tree. Otherwise it moves the flakiness into the tools, which wait on the
-same slow backoffice through fixed windows of their own. Fixing `umbraco_run_entity_action` to wait until every action's
-conditions have resolved, rather than for a quiet spell, should remove most of the 23 `hybrid` failures; that needs a
-rerun to show.
+### After fixing `umbraco_run_entity_action` (16-12-2026)
 
-Caveats: one fast machine with throttled CPU is not a loaded Windows CI agent; the throttle slows the page, not the
+#46 made `umbraco_run_entity_action` and `umbraco_run_create_option` wait for every action's conditions to answer
+(the extensions initializer's `asSettledPromise()`, up to 10 s) in place of a 200 ms quiet spell. The throttled phase
+ran again with it, both variants, same machine and site (`results/flaky-throttle6-fixed.json`):
+
+| Test, 6× CPU | `ui` | `hybrid` before the fix | `hybrid` after |
+|---|---|---|---|
+| Rename a data type folder | 25 of 25 failed | 0 of 25 | 0 of 25 |
+| Move a data type to a folder | 25 of 25 | 0 of 25 | 0 of 25 |
+| Trash content that has a reference | 3 of 25 | 7 of 25 | 1 of 25 |
+| Sort children by dragging | 3 of 25 | 8 of 25 | 1 of 25 |
+| Sort children by name | 4 of 25 | 7 of 25 | 1 of 25 |
+| Create content with a media picker (control) | 4 of 25 | 1 of 25 | 1 of 25 |
+| **All six** | **64 of 150** | **23 of 150** | **4 of 150** |
+
+- **The "not available" failures are gone:** none of the 150 `hybrid` runs reported a missing action.
+- **What's left is the tools not being there yet.** Three of the four `hybrid` failures were the backoffice not having
+  registered its tools within the test's 60 s; the fourth timed out in `beforeEach`, before any tool was called. Two
+  came in a stall around 13:22 that slowed both variants.
+- **The fix cost 10 s a call on documents, now fixed too.** The `hybrid` document tests took 30–32 s (median) against
+  18–20 s before. Two document actions, Delete and Restore, wait for whether their entity is trashed, which a tree item
+  provides and the tools' hidden host didn't, so they never answered and every call waited out the 10 s. Listing a
+  document's actions took 10.2 s even at normal speed. #47 provides that context: the same listing takes
+  77–168 ms, and 9 throttled runs of the three document tests had medians of 18–23 s. That check is too small to give
+  a failure rate; one of the nine failed because the tools hadn't registered.
+
+**Verdict:** using the tools to get to the step makes a scripted test steadier where they skip the slow part of the
+UI, as with the Data Types tree, and, once they wait on the backoffice's own signals rather than fixed windows, they
+fail far less than clicking under load: 4 of 150 against 64 of 150. Their remaining weak spot is starting up: a test
+that calls a tool waits for the backoffice to register it, which under heavy load can take longer than the test allows.
+None of this shows at normal speed, where neither variant is flaky.
+
+Caveats: one fast machine with throttled CPU is not a loaded Windows CI agent; the two throttled phases ran hours
+apart, so compare variants within a phase; the throttle slows the page, not the
 server; 25 runs per cell can't tell 3 failures from 7 with confidence, but can tell 0 from 25. The trash test's
 reference check uses the CMS repo's own locators, because the published 19.0.0 test helpers predate Umbraco 19's
 references modal, and the media picker test falls back to this site's "Media Picker" data type.
