@@ -6,7 +6,7 @@ import {
 } from '../model-context.ts';
 import { ENTITY_ACTION_SCHEMA } from '../output-schemas.ts';
 import { startOutcome } from '../outcome.ts';
-import { findAction, runWithoutBlocking, waitForQuiet } from '../utils.ts';
+import { findAction, nextFrame, runWithoutBlocking } from '../utils.ts';
 import type { UmbControllerHost } from '@umbraco-cms/backoffice/controller-api';
 import { UmbEntityContext } from '@umbraco-cms/backoffice/entity';
 import { UmbExtensionsApiInitializer } from '@umbraco-cms/backoffice/extension-api';
@@ -32,6 +32,9 @@ interface UmbEntityRef {
 	entityType: string;
 	unique: string | null;
 }
+
+/** How long to wait for the actions' conditions to answer before going on with the actions permitted so far. */
+const SETTLE_MAX_MS = 10_000;
 
 const ENTITY_PROPERTIES = {
 	entityType: { type: 'string', description: 'From umbraco_get_tree_items or umbraco_get_location.' },
@@ -67,24 +70,20 @@ export function createEntityActionTools(host: UmbControllerHost): Array<UmbWebMc
 
 		let permitted: Array<any> = [];
 		try {
-			await waitForQuiet(
-				(onChange) => {
-					new UmbExtensionsApiInitializer(
-						element,
-						umbExtensionsRegistry,
-						type,
-						(manifest: any) => [{ entityType, unique, meta: manifest.meta }],
-						(manifest: any) => manifest.forEntityTypes.includes(entityType),
-						(controllers) => {
-							permitted = controllers;
-							onChange();
-						},
-					);
-				},
-				undefined,
-				undefined,
-				signal,
+			const initializer = new UmbExtensionsApiInitializer(
+				element,
+				umbExtensionsRegistry,
+				type,
+				(manifest: any) => [{ entityType, unique, meta: manifest.meta }],
+				(manifest: any) => manifest.forEntityTypes.includes(entityType),
+				(controllers) => (permitted = controllers),
 			);
+			// Conditions such as a document's user permissions answer asynchronously, and on a busy machine they take
+			// longer than any fixed quiet spell, which left only the actions without conditions. So wait for every
+			// action's first answer, then for the frame in which the initializer reports the permitted ones.
+			await runWithoutBlocking(() => initializer.asSettledPromise(), SETTLE_MAX_MS, signal);
+			await nextFrame();
+			signal?.throwIfAborted();
 		} catch (error) {
 			dispose();
 			throw error;

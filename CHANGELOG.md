@@ -73,6 +73,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
   the alias is unknown.
 - `umbraco_save_document` and `umbraco_save_and_publish_document` add the notifications the backoffice showed to the
   error when the server rejects a save, which carry its reason, in place of a bare "Error saving content".
+- `umbraco_run_entity_action` and `umbraco_run_create_option` wait until every action's conditions have answered
+  before listing or running one. They used to stop after 200 ms without a change, so on a busy machine a document's
+  actions that depend on user permissions, such as Trash and Sort children, were missing and the tools said they weren't
+  available.
 
 ### Removed
 

@@ -84,6 +84,21 @@ export function waitForQuiet(
 }
 
 /**
+ * Resolves after the next animation frame, so work the backoffice deferred to that frame (such as an extensions
+ * initializer reporting its permitted extensions) has run. Resolves after `maxMs` instead when frames are paused, as
+ * they are in a hidden tab.
+ */
+export function nextFrame(maxMs = 1000) {
+	return new Promise<void>((resolve) => {
+		const timer = setTimeout(resolve, maxMs);
+		requestAnimationFrame(() => {
+			clearTimeout(timer);
+			resolve();
+		});
+	});
+}
+
+/**
  * Whether a workspace has finished loading: nothing is loading and, for workspaces that hold data, the data is there.
  * Workspace contexts differ, so this only uses what they have.
  */
