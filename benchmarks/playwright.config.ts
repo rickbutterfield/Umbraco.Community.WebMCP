@@ -39,6 +39,19 @@ export default defineConfig({
 			},
 		},
 		{
+			// Flakiness: CMS tests that have needed flaky fixes, getting there by clicking or with the tools; see RESULTS.md
+			name: 'flaky',
+			testMatch: 'flaky/**/*.spec.ts',
+			dependencies: ['setup'],
+			use: {
+				...devices['Desktop Chrome'],
+				channel: process.env.BENCH_CHANNEL ?? 'chrome',
+				launchOptions: { args: ['--enable-features=WebMCP,WebMCPTesting'] },
+				ignoreHTTPSErrors: true,
+				storageState: STORAGE_STATE,
+			},
+		},
+		{
 			// Drives the tools through Chrome's real WebMCP; needs Google Chrome 149 or later installed
 			name: 'webmcp',
 			testMatch: 'webmcp/**/*.spec.ts',
