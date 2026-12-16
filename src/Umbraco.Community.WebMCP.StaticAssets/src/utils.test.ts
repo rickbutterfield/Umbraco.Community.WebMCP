@@ -1,5 +1,13 @@
 import { expect } from '@open-wc/testing';
-import { findAction, isWorkspaceReady, runWithoutBlocking, toPlain, waitForQuiet, whenWorkspaceReady } from './utils.js';
+import {
+	findAction,
+	isWorkspaceReady,
+	nextFrame,
+	runWithoutBlocking,
+	toPlain,
+	waitForQuiet,
+	whenWorkspaceReady,
+} from './utils.js';
 
 /**
  * Counts the timers started through window.setTimeout and not yet fired or cleared, for the duration of a test.
@@ -213,6 +221,40 @@ describe('waitForQuiet', () => {
 		);
 
 		expect(subscribed).to.equal(false);
+	});
+});
+
+describe('nextFrame', () => {
+	let timers: ReturnType<typeof trackTimers>;
+
+	beforeEach(() => (timers = trackTimers()));
+	afterEach(() => timers.restore());
+
+	it('resolves after work deferred to the same frame has run', async () => {
+		let ran = false;
+		requestAnimationFrame(() => (ran = true));
+		await nextFrame();
+
+		expect(ran).to.equal(true);
+	});
+
+	it('leaves no timer running after the frame', async () => {
+		await nextFrame();
+
+		expect(timers.pending()).to.equal(0);
+	});
+
+	it('resolves after the time allowed when frames are paused', async () => {
+		const original = window.requestAnimationFrame;
+		window.requestAnimationFrame = (() => 0) as typeof window.requestAnimationFrame;
+		try {
+			let settled = false;
+			await nextFrame(10).then(() => (settled = true));
+
+			expect(settled).to.equal(true);
+		} finally {
+			window.requestAnimationFrame = original;
+		}
 	});
 });
 
