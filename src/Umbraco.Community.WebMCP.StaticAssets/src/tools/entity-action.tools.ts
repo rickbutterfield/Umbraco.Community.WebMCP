@@ -14,6 +14,7 @@ import { umbExtensionsRegistry } from '@umbraco-cms/backoffice/extension-registr
 import { css, customElement } from '@umbraco-cms/backoffice/external/lit';
 import { UmbLitElement } from '@umbraco-cms/backoffice/lit-element';
 import { UmbLocalizationController } from '@umbraco-cms/backoffice/localization-api';
+import { UmbIsTrashedEntityContext } from '@umbraco-cms/backoffice/recycle-bin';
 
 /**
  * An invisible element that provides an entity context, so entity actions and their conditions see the entity the
@@ -62,6 +63,10 @@ export function createEntityActionTools(host: UmbControllerHost): Array<UmbWebMc
 		const entityContext = new UmbEntityContext(element);
 		entityContext.setEntityType(entityType);
 		entityContext.setUnique(unique);
+		// Tree items provide whether their entity is trashed, and the trashed and not-trashed conditions wait for it:
+		// without it, actions such as Delete and Restore never answer, and the wait below runs to its limit.
+		// TODO: set it from the entity itself; until then a trashed entity gets the actions of one that isn't.
+		new UmbIsTrashedEntityContext(element);
 
 		const dispose = () => {
 			element.destroy();
