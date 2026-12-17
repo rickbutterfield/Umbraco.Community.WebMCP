@@ -72,6 +72,19 @@ jobs:
       UMBRACO_USER_LOGIN: e2e@example.com
       # Overrides the test site's own unattended install user
       Umbraco__CMS__Unattended__UnattendedUserEmail: e2e@example.com
+      # Keep background writes out of the suite, as Umbraco Forms' acceptance tests do: on single-writer SQLite they
+      # can hold the write lock long enough for requests to time out, and the site stops answering for the rest of
+      # the run. The background job runner polls its write lock (-347) every 5 s, so it starts after the run instead.
+      Umbraco__CMS__DistributedJobs__Delay: "01:00:00"
+      Umbraco__CMS__DistributedJobs__Period: "01:00:00"
+      Umbraco__CMS__KeepAlive__DisableKeepAliveTask: "true"
+      Umbraco__CMS__Content__ContentVersionCleanupPolicy__EnableCleanup: "false"
+      Umbraco__CMS__HealthChecks__Notification__Enabled: "false"
+      Umbraco__CMS__Global__VersionCheckPeriod: "0"
+      Umbraco__CMS__Global__DisableElectionForSingleServer: "true"
+      # Without Cache=Shared: shared-cache SQLite locks whole tables, so one held write lock blocks readers too
+      # ("database table is locked"). Umbraco 17.8, 18.3 and 19 drop it by themselves.
+      ConnectionStrings__umbracoDbDSN: "Data Source=|DataDirectory|/Umbraco19.sqlite.db;Foreign Keys=True;Pooling=True"
     steps:
       - uses: actions/checkout@v4
         with:
