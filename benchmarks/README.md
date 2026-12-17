@@ -62,8 +62,8 @@ npx playwright test --project=webmcp --project=webmcp-polyfill   # the WebMCP en
 (`tests/webmcp/webmcp-polyfill.js`) instead of Chrome's own WebMCP. `webmcp-canary` runs them in Chrome Canary, to
 catch WebMCP changes before they reach Stable; add `--project=webmcp-canary` when Canary is installed. Chrome Canary
 161 is the first to pass `outputSchema` through, so results are checked against it there and in the polyfill, not in
-Chrome Stable 158. CI (the `e2e` job in `.github/workflows/build.yml`) runs `surfaces` and
-`webmcp-polyfill` on every pull request; `webmcp` and `webmcp-canary` need Google Chrome with WebMCP, so run them locally.
+Chrome Stable 158. None of the projects run in CI: run `surfaces` and `webmcp-polyfill` locally when you change a
+tool or the test site. `webmcp` and `webmcp-canary` also need Google Chrome with WebMCP.
 
 `tests/webmcp/blocks.spec.ts` does one block-editing job (Block List and Block Grid) twice: with the document tools
 alone, rewriting each property's stored value, and with the block tools. Each run adds a `job` annotation with its
