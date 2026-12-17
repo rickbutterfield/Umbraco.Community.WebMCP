@@ -331,6 +331,9 @@ test('moves a form into a folder by picking the folder in the Move to picker', a
 		await forms.createFolder(BENCH_FOLDER_ID, BENCH_FOLDER);
 		const formId = await forms.createForm(BENCH_FORM);
 		await page.goto('/umbraco/section/forms');
+		// When a route finishes loading, the backoffice closes every modal that isn't routed, so a modal opened while
+		// the section is still loading closes by itself. The tree shows the form once the section has loaded.
+		await expect(page.getByRole('link', { name: BENCH_FORM, exact: true })).toBeVisible();
 
 		const ran = await callWebMcp(page, 'umbraco_run_entity_action', {
 			entityType: 'forms-form',
