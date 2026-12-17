@@ -76,8 +76,9 @@ dotnet run --project examples/Umbraco.Community.WebMCP.TestSite --launch-profile
 
 `wwwroot` is gitignored, so build the client before `dotnet build`, `dotnet run` or `dotnet pack`, or the site serves
 no backoffice assets. CI (`.github/workflows/build.yml`) installs, lints, tests and builds the client, then builds and
-packs. Its `e2e` job starts the line's test site on a fresh database and runs the `surfaces` and `webmcp-polyfill`
-Playwright projects from `benchmarks/`.
+packs. CI doesn't run the end-to-end tests: on the test site's SQLite database they failed too often for reasons
+unrelated to the package. Run the `surfaces` and `webmcp-polyfill` Playwright projects from `benchmarks/` locally
+when you change a tool or the test site.
 
 To release, set the version in `version.json` and rename `CHANGELOG.md`'s `[Unreleased]` section to
 `[<version>] - YYYY-MM-DD` (Keep a Changelog uses ISO dates), with a new empty `[Unreleased]` above it and the
