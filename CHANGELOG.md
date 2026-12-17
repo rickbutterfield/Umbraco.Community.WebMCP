@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+## [19.0.0-alpha.1] - 2026-12-17
+
 ### Added
 
 - `umbraco_get_property_value_shape` returns Umbraco's own JSON Schema (`jsonSchema` and `valueTypeName`, `inferred:
@@ -132,6 +134,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - The `Umbraco:Community:WebMCP:Enabled` and `Umbraco:Community:WebMCP:ModelContext` settings. By default the tools are
   only served in the `Development` environment.
 
-[Unreleased]: https://github.com/rickbutterfield/Umbraco.Community.WebMCP/compare/release-1.0.0-alpha.2...HEAD
+[Unreleased]: https://github.com/rickbutterfield/Umbraco.Community.WebMCP/compare/release-19.0.0-alpha.1...HEAD
+[19.0.0-alpha.1]: https://github.com/rickbutterfield/Umbraco.Community.WebMCP/compare/release-1.0.0-alpha.2...release-19.0.0-alpha.1
 [1.0.0-alpha.2]: https://github.com/rickbutterfield/Umbraco.Community.WebMCP/compare/release-1.0.0-alpha...release-1.0.0-alpha.2
 [1.0.0-alpha]: https://github.com/rickbutterfield/Umbraco.Community.WebMCP/tree/release-1.0.0-alpha
