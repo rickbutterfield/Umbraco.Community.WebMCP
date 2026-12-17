@@ -123,7 +123,8 @@ jobs:
           ASPNETCORE_ENVIRONMENT=Development ASPNETCORE_URLS="$URL" nohup dotnet run --project examples/Umbraco.Community.WebMCP.TestSite --no-launch-profile --no-build > site.log 2>&1 &
           site=$!
           for i in $(seq 1 60); do
-            if [ "$(curl -sk -o /dev/null -w '%{http_code}' "$URL/umbraco")" = "200" ]; then exit 0; fi
+            # /umbraco answers 200 with a maintenance page while a fresh database upgrades, so wait until it runs
+            if curl -sk "$URL/umbraco/management/api/v1/server/status" | grep -q '"serverStatus":"Run"'; then exit 0; fi
             if ! kill -0 "$site" 2>/dev/null; then echo "The site stopped"; cat site.log; exit 1; fi
             sleep 5
           done
